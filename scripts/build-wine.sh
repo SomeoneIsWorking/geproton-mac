@@ -1,0 +1,26 @@
+#!/bin/bash
+# Configure and build GE-Proton's Wine for macOS: x86_64 host (runs under Rosetta 2), new WoW64
+# (i386 + x86_64 PE via Homebrew clang/lld), winemac.drv. Needs scripts/prep-wine.sh and build-deps.sh first.
+# Usage: scripts/build-wine.sh [configure]   (logs: build/wine/configure.log, build/wine/make.log)
+case "${1:-}" in -h|--help) sed -n "2,4p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
+set -eu
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SRC=$ROOT/src/proton-ge/wine
+B=$ROOT/build/wine
+DEPS=$ROOT/build/deps
+mkdir -p "$B"; cd "$B"
+LLVM=/opt/homebrew/opt/llvm/bin
+# llvm/bin goes last so Apple's clang stays the host compiler; winebuild finds llvm-dlltool there.
+export PATH=/opt/homebrew/opt/lld/bin:/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/flex/bin:$PATH:$LLVM
+export PKG_CONFIG_LIBDIR=$DEPS/lib/pkgconfig PKG_CONFIG_PATH=
+export MACOSX_DEPLOYMENT_TARGET=11.0
+if [ "${1:-}" = configure ] || [ ! -f Makefile ]; then
+  arch -x86_64 "$SRC/configure" --enable-archs=i386,x86_64 --disable-tests \
+    --without-x --without-wayland --without-oss --without-alsa --without-pulse --without-udev \
+    --without-gstreamer --without-ffmpeg --without-sdl --without-capi --without-v4l2 --without-pcap \
+    --with-freetype --with-gnutls --with-coreaudio \
+    CC="clang -arch x86_64" CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib -Wl,-rpath,@loader_path/../../deps" \
+    x86_64_CC=$LLVM/clang i386_CC=$LLVM/clang > configure.log 2>&1 || { tail -20 configure.log; exit 1; }
+  grep -A40 '^configure: Finished' configure.log | head -40 || true
+fi
+arch -x86_64 make -k -j8 > make.log 2>&1 && echo "build ok" || { echo "build FAILED:"; grep -E '(error|Error) ' make.log | grep -v 'Error 1$' | sort -u | head -40; grep -E 'make: \*\*\*' make.log | sort -u | head -20; exit 1; }

@@ -1,0 +1,51 @@
+# geproton-mac
+
+GE-Proton's Wine built for macOS on Apple Silicon: an x86_64 Wine (new WoW64, so 32-bit games
+run without 32-bit host code) running under Rosetta 2, with winemac.drv for windows and input.
+
+Base: GE-Proton11-12 (proton-ge-custom tag), its `wine` submodule (ValveSoftware/wine
+`fda79a58`) and `wine-staging`, patched by GE's own `patches/protonprep-valve-staging.sh`
+section 2, unchanged, then the macOS layer in `patches/macos/`.
+
+## Build
+
+    scripts/prep-wine.sh     # GE patch set + macOS layer onto src/proton-ge/wine
+    scripts/build-deps.sh    # x86_64 gmp, nettle, gnutls, freetype into build/deps
+    scripts/build-wine.sh    # configure (first run) and make into build/wine
+
+Each takes `--help`. Sources go in `src/` and builds in `build/`, both gitignored.
+
+Source checkout (shallow, about 0.9 GB):
+
+    git clone --depth 1 --branch GE-Proton11-12 https://github.com/GloriousEggroll/proton-ge-custom src/proton-ge
+    cd src/proton-ge && git submodule update --init --depth 1 wine wine-staging
+    git -C wine fetch --depth 2 origin e813ca5771658b00875924ab88d525322e50d39f   # GE's script reverts it
+
+Needs from Homebrew: `llvm` and `lld` (PE compiler and `llvm-dlltool`; no MinGW), `bison`,
+`flex`, `gpatch`. BSD `patch` mis-applies GE's patches (the Wayland series breaks with
+`Oops.rej`), so the prep script puts GNU patch first on PATH.
+
+## What doesn't build on macOS, and what was done
+
+All of GE-Proton11-12's Wine patches apply. These spots fail to compile on macOS and are guarded
+in `patches/macos/0001-build-guard-Linux-only-code-for-macOS.patch`:
+
+| Where | Why it fails | macOS behaviour |
+|---|---|---|
+| `ntdll/unix/fsync.c`, `server/fsync.c` `futex_wake` | `__NR_futex` is Linux | returns ENOSYS; fsync is never on (its support check is already Linux-only) |
+| `ntdll/unix/ntsync_tmp.h`, `server/ntsync_tmp.h` | Linux uapi `<linux/types.h>` | header empty, so the `NTSYNC_IOC_*` paths compile out |
+| `ntdll/unix/loader.c` | glibc `<malloc.h>`, `mallopt(M_PERTURB)` | skipped outside glibc |
+| `ntdll/unix/signal_x86_64.c` `set_thread_teb` | `arch_prctl(ARCH_SET_GS)` | no-op; on macOS GSBASE is switched to the TEB on entry to PE code |
+| `win32u/vulkan.c` signaller thread | `gettid()` | `pthread_threadid_np` (only used in log lines) |
+| `win32u/opengl.c` | fullscreen-hack framebuffer surface is defined inside the EGL block but used outside it | without EGL: inert stand-ins, never created |
+| `winedmo/media-converter/media-converter.h` | uses `pthread_mutex_t` without `<pthread.h>` | include added |
+| `amd_ags_x64/unixlib.c` | libdrm / amdgpu | without `xf86drm.h`: reports no AMD devices |
+
+Linux-only parts that build but do nothing here (not compiled or never enabled): winex11 and
+winewayland drivers (configured `--without-x --without-wayland`), ALSA/PulseAudio/udev, esync,
+fsync, ntsync, the Steam runtime, NVIDIA libraries.
+
+## Graphics plan
+
+D3D10/11 through DXMT (3Shain/dxmt, Metal); DXVK over MoltenVK where that works; wined3d over
+OpenGL as the fallback, and first for D3D9.

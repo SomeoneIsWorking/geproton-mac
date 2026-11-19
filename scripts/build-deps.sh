@@ -1,0 +1,47 @@
+#!/bin/bash
+# Build the x86_64 host libraries Wine needs into build/deps (run on Apple Silicon; tests run under Rosetta).
+# freetype (fonts), gmp + nettle + gnutls (schannel/bcrypt: TLS for curl-on-Schannel in games).
+case "${1:-}" in -h|--help) sed -n "2,3p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
+set -eu
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+PREFIX=$ROOT/build/deps
+SRC=$ROOT/build/deps-src
+mkdir -p "$PREFIX" "$SRC"
+export MACOSX_DEPLOYMENT_TARGET=11.0
+export CC="clang -arch x86_64" CXX="clang++ -arch x86_64"
+export CFLAGS="-O2" CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib -Wl,-headerpad_max_install_names"
+export PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig PKG_CONFIG_PATH=
+HOST=--host=x86_64-apple-darwin
+JOBS=8
+
+fetch() { # url sha256 -> unpacked dir name on stdout
+  local url=$1 sum=$2 f d
+  f=$SRC/dl/$(basename "$url"); mkdir -p "$SRC/dl"
+  [ -f "$f" ] || curl -fsSL -o "$f" "$url"
+  echo "$sum  $f" | shasum -a 256 -c - >&2
+  d=$SRC/$(basename "$url" | sed -E 's/\.tar\.(gz|xz|bz2)$//')
+  [ -d "$d" ] || tar -xf "$f" -C "$SRC"
+  echo "$d"
+}
+built() { [ -f "$PREFIX/.done-$1" ]; }
+mark() { touch "$PREFIX/.done-$1"; }
+
+if ! built gmp; then
+  d=$(fetch https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898)
+  (cd "$d" && arch -x86_64 ./configure $HOST --prefix="$PREFIX" --disable-static --enable-shared && make -j$JOBS && make install); mark gmp
+fi
+if ! built nettle; then
+  d=$(fetch https://ftp.gnu.org/gnu/nettle/nettle-3.10.1.tar.gz b0fcdd7fc0cdea6e80dcf1dd85ba794af0d5b4a57e26397eee3bc193272d9132)
+  (cd "$d" && arch -x86_64 ./configure $HOST --prefix="$PREFIX" --disable-static --disable-documentation --disable-openssl && make -j$JOBS && make install); mark nettle
+fi
+if ! built gnutls; then
+  d=$(fetch https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.9.tar.xz 69e113d802d1670c4d5ac1b99040b1f2d5c7c05daec5003813c049b5184820ed)
+  (cd "$d" && arch -x86_64 ./configure $HOST --prefix="$PREFIX" --disable-static --disable-doc --disable-tests --disable-tools \
+      --without-p11-kit --without-idn --without-zlib --without-brotli --without-zstd --without-tpm --without-tpm2 \
+      --with-included-libtasn1 --with-included-unistring --disable-cxx --disable-guile --disable-nls && make -j$JOBS && make install); mark gnutls
+fi
+if ! built freetype; then
+  d=$(fetch https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz 0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289)
+  (cd "$d" && arch -x86_64 ./configure $HOST --prefix="$PREFIX" --disable-static --without-png --without-harfbuzz --without-brotli --without-bzip2 --with-zlib=yes && make -j$JOBS && make install); mark freetype
+fi
+echo "deps in $PREFIX:"; ls "$PREFIX/lib"/*.dylib
