@@ -40,10 +40,20 @@ in `patches/macos/0001-build-guard-Linux-only-code-for-macOS.patch`:
 | `win32u/opengl.c` | fullscreen-hack framebuffer surface is defined inside the EGL block but used outside it | without EGL: inert stand-ins, never created |
 | `winedmo/media-converter/media-converter.h` | uses `pthread_mutex_t` without `<pthread.h>` | include added |
 | `amd_ags_x64/unixlib.c` | libdrm / amdgpu | without `xf86drm.h`: reports no AMD devices |
+| `ntdll/unix/system.c` `fill_cpu_override` | calls sysfs helpers that only exist under `#ifdef linux` | stubs: no performance-core hints for `WINE_CPU_TOPOLOGY` |
 
 Linux-only parts that build but do nothing here (not compiled or never enabled): winex11 and
 winewayland drivers (configured `--without-x --without-wayland`), ALSA/PulseAudio/udev, esync,
 fsync, ntsync, the Steam runtime, NVIDIA libraries.
+
+Turned off at configure (`scripts/build-wine.sh`): `loader64` (Valve's extra `wine64` loader; the
+x86_64 `wine` already is the 64-bit loader), `winedmo` (GE's ffmpeg video path; needs an x86_64
+ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
+
+## Status
+
+- 2026-11-19: builds; a fresh prefix comes up as Windows 10, and 64-bit and 32-bit (WoW64) `cmd`
+  run under Rosetta. First prefix takes about 30 s.
 
 ## Graphics plan
 

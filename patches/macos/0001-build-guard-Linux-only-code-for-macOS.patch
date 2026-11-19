@@ -128,6 +128,29 @@ index 8482cfe4..0f56e1f9 100644
  }
  
  /***********************************************************************
+diff --git a/dlls/ntdll/unix/system.c b/dlls/ntdll/unix/system.c
+index 3a21539f..64d7e6ea 100644
+--- a/dlls/ntdll/unix/system.c
++++ b/dlls/ntdll/unix/system.c
+@@ -1898,6 +1898,18 @@ static NTSTATUS create_logical_proc_info(void)
+ }
+ #endif
+ 
++#ifndef linux
++/* WINE_CPU_TOPOLOGY's performance-core hints read Linux sysfs; elsewhere there are none. */
++static BOOL sysfs_parse_bitmap(const char *filename, ULONG_PTR *mask)
++{
++    return FALSE;
++}
++
++static void fill_performance_core_info(void)
++{
++}
++#endif
++
+ #ifdef linux
+ 
+ static double tsc_from_jiffies[MAXIMUM_PROCESSORS];
 diff --git a/dlls/win32u/opengl.c b/dlls/win32u/opengl.c
 index e57a0f40..e06a9d27 100644
 --- a/dlls/win32u/opengl.c
