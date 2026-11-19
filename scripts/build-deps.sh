@@ -1,7 +1,8 @@
 #!/bin/bash
 # Build the x86_64 host libraries Wine needs into build/deps (run on Apple Silicon; tests run under Rosetta).
-# freetype (fonts), gmp + nettle + gnutls (schannel/bcrypt: TLS for curl-on-Schannel in games).
-case "${1:-}" in -h|--help) sed -n "2,3p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
+# freetype (fonts), gmp + nettle + gnutls (schannel/bcrypt: TLS for curl-on-Schannel in games),
+# MoltenVK (Vulkan on Metal; Khronos' prebuilt release, x86_64 slice).
+case "${1:-}" in -h|--help) sed -n "2,4p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PREFIX=$ROOT/build/deps
@@ -43,5 +44,15 @@ fi
 if ! built freetype; then
   d=$(fetch https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz 0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289)
   (cd "$d" && arch -x86_64 ./configure $HOST --prefix="$PREFIX" --disable-static --without-png --without-harfbuzz --without-brotli --without-bzip2 --with-zlib=yes && make -j$JOBS && make install); mark freetype
+fi
+if ! built moltenvk; then
+  f=$SRC/dl/MoltenVK-macos-1.4.2.tar; mkdir -p "$SRC/dl"
+  [ -f "$f" ] || curl -fsSL -o "$f" https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-macos.tar
+  echo "f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e  $f" | shasum -a 256 -c - >&2
+  d=$SRC/moltenvk-1.4.2; rm -rf "$d"; mkdir -p "$d"
+  tar -xf "$f" -C "$d" MoltenVK/LICENSE MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib
+  lipo -thin x86_64 "$d/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib" -output "$PREFIX/lib/libMoltenVK.dylib"
+  codesign -s - -f "$PREFIX/lib/libMoltenVK.dylib"
+  cp "$d/MoltenVK/LICENSE" "$PREFIX/MoltenVK-LICENSE"; rm -f "$f"; mark moltenvk
 fi
 echo "deps in $PREFIX:"; ls "$PREFIX/lib"/*.dylib
