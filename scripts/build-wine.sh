@@ -5,8 +5,9 @@
 case "${1:-}" in -h|--help) sed -n "2,4p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SRC=$ROOT/src/proton-ge/wine
-B=$ROOT/build/wine
+# WINE_SRC / WINE_BUILD pick another tree (e.g. upstream Wine for comparison); WINE_NODEBUG=1 drops -g.
+SRC=${WINE_SRC:-$ROOT/src/proton-ge/wine}
+B=${WINE_BUILD:-$ROOT/build/wine}
 DEPS=$ROOT/build/deps
 mkdir -p "$B"; cd "$B"
 LLVM=/opt/homebrew/opt/llvm/bin
@@ -20,7 +21,7 @@ if [ "${1:-}" = configure ] || [ ! -f Makefile ]; then
     --without-gstreamer --without-ffmpeg --without-sdl --without-capi --without-v4l2 --without-pcap \
     --with-freetype --with-gnutls --with-coreaudio --disable-loader64 --disable-winedmo --disable-wineopenxr \
     CC="clang -arch x86_64" CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib -Wl,-rpath,@loader_path/../../deps" \
-    x86_64_CC=$LLVM/clang i386_CC=$LLVM/clang > configure.log 2>&1 || { tail -20 configure.log; exit 1; }
+    x86_64_CC=$LLVM/clang i386_CC=$LLVM/clang ${WINE_NODEBUG:+CFLAGS=-O2 CROSSCFLAGS=-O2} > configure.log 2>&1 || { tail -20 configure.log; exit 1; }
   grep -A40 '^configure: Finished' configure.log | head -40 || true
 fi
 arch -x86_64 make -k -j8 > make.log 2>&1 && echo "build ok" || { echo "build FAILED:"; grep -E '(error|Error) ' make.log | grep -v 'Error 1$' | sort -u | head -40; grep -E 'make: \*\*\*' make.log | sort -u | head -20; exit 1; }

@@ -12,6 +12,7 @@ section 2, unchanged, then the macOS layer in `patches/macos/`.
     scripts/prep-wine.sh     # GE patch set + macOS layer onto src/proton-ge/wine
     scripts/build-deps.sh    # x86_64 gmp, nettle, gnutls, freetype into build/deps
     scripts/build-wine.sh    # configure (first run) and make into build/wine
+    scripts/package-runner.sh   # self-contained runner in dist/GE-Proton11-12-macos-x86_64
 
 Each takes `--help`. Sources go in `src/` and builds in `build/`, both gitignored.
 
@@ -42,6 +43,22 @@ in `patches/macos/0001-build-guard-Linux-only-code-for-macOS.patch`:
 | `amd_ags_x64/unixlib.c` | libdrm / amdgpu | without `xf86drm.h`: reports no AMD devices |
 | `ntdll/unix/system.c` `fill_cpu_override` | calls sysfs helpers that only exist under `#ifdef linux` | stubs: no performance-core hints for `WINE_CPU_TOPOLOGY` |
 
+### Rosetta 2: 32-bit/64-bit mode switches (`patches/macos/0002`)
+
+New WoW64 switches a 32-bit thread into 64-bit code for every system call and Unix call
+(`wow64cpu` `syscall_32to64`, `unix_call_32to64`), and back, with far jumps (`ljmp`). Under Rosetta
+2 a far jump between the two code segments sometimes leaves the thread in the old mode, so 64-bit
+code runs decoded as 32-bit or the other way round (WineHQ bug 60494). In Snakebird that showed up
+as Mono's heap turning invalid right after `mono.dll` loads, a 32-bit thread crashing at address 0
+in 64-bit mode, and a 32-bit stack overflow inside `ntdll`. It happens in upstream Wine 11.0 too, so
+it's not a GE patch. The patch enters 64-bit code with a far call (`lcall`) and returns with
+`lretq` through a frame just below the 32-bit stack pointer, the approach of CrossOver's hack 20760
+(CodeWeavers, LGPL); the code here is written fresh against GE's `wow64cpu`.
+
+Measured with `scripts/fumarole-runs.sh` (Snakebird title menu): before, 0 of 4 launches reached
+it (and 0 of 1 on upstream 11.0); after, 5 of 5 from the build tree and 3 of 3 from the packaged
+runner, about 15 s each.
+
 Linux-only parts that build but do nothing here (not compiled or never enabled): winex11 and
 winewayland drivers (configured `--without-x --without-wayland`), ALSA/PulseAudio/udev, esync,
 fsync, ntsync, the Steam runtime, NVIDIA libraries.
@@ -60,6 +77,27 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   Ruled out with `tests/`: threads and heaps, suspend/get/set context, suspended-start threads,
   write-watch, all in 32-bit and 64-bit; audio (fails the same with the audio driver off).
   wined3d also gets a legacy GL 2.1 context, so GE's GLSL 3.30 gamma shader fails (separate issue).
+- 2026-11-19: fixed by `patches/macos/0002` (see above). Snakebird reaches its title menu through
+  `fumarole launch 357300 --wine dist/GE-Proton11-12-macos-x86_64/bin/wine`; the in-game
+  steamclient signs on to Steam over TLS (Schannel on the bundled gnutls).
+
+## Prior art used
+
+- CrossOver (CodeWeavers, LGPL): the lcall/lretq idea for Rosetta (hack 20760), via public reports
+  (Gcenx/macOS_Wine_builds#172, WineHQ 60494). No CrossOver code is copied.
+- Whisky (Isaac Marovitz, GPL-3.0): looked at as a reference only; nothing taken yet.
+
+## Runner layout (for openSU and fumarole)
+
+`dist/GE-Proton11-12-macos-x86_64/`, about 440 MB:
+
+- `bin/wine`: wrapper that puts `../lib` on `DYLD_FALLBACK_LIBRARY_PATH` (Wine dlopens gnutls and
+  freetype by name) and execs `bin/wine.real`, the x86_64 loader (runs under Rosetta 2).
+- `bin/wineserver`, `bin/wineboot`, `bin/winecfg`, ...; `lib/wine/{i386,x86_64}-windows` (PE),
+  `lib/wine/x86_64-unix` (Mach-O); `lib/*.dylib` (gnutls, nettle, gmp, freetype).
+- Use: `WINEPREFIX=<prefix> <runner>/bin/wine <exe>`. New WoW64, so 32-bit games need nothing
+  extra; set `WINEDLLOVERRIDES="mscoree,mshtml="` on a fresh prefix to skip the Mono/Gecko
+  dialogs. Graphics: wined3d over OpenGL (no Vulkan in this build yet, so no DXVK).
 
 ## Tests
 
