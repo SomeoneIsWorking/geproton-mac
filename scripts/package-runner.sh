@@ -14,6 +14,7 @@ rm -rf "$D"; mkdir -p "$D"
 cd "$ROOT/build/wine"
 PATH=/opt/homebrew/opt/lld/bin:$PATH:$LLVM arch -x86_64 make install-lib prefix="$D" > "$ROOT/build/package.log" 2>&1
 cp -a "$ROOT"/build/deps/lib/*.dylib "$D/lib/"
+mkdir -p "$D/share/licenses" && cp "$ROOT/build/deps/MoltenVK-LICENSE" "$D/share/licenses/MoltenVK.txt"   # Apache-2.0
 find "$D/lib/wine" -name '*.dll' -o -name '*.exe' -o -name '*.drv' -o -name '*.sys' -o -name '*.ocx' -o -name '*.cpl' -o -name '*.acm' -o -name '*.tlb' -o -name '*.ax' -o -name '*.ds' -o -name '*.msstyles' | while read -r f; do
   file -b "$f" | grep -q 'PE32' && "$LLVM/llvm-strip" --strip-debug "$f" 2>/dev/null || true
 done

@@ -117,6 +117,9 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   fresh prefix with plain `bin/wine` and no Steam (openSU's launch), after 20 s. It hung there before
   patch 0004.
 
+- 2026-11-19: Vulkan in the runner: `tests/vulkan_info.c` creates a 1.3 instance and sees "Apple M2,
+  Vulkan 1.3" through winevulkan and MoltenVK, 32-bit and 64-bit.
+
 ## Prior art used
 
 - CrossOver (CodeWeavers, LGPL): the lcall/lretq idea for Rosetta (hack 20760), via public reports
@@ -135,7 +138,8 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   extra; set `WINEDLLOVERRIDES="mscoree,mshtml="` on a fresh prefix to skip the Mono/Gecko
   dialogs. Graphics: D3D10/11 through DXMT on Metal (`d3d11`, `d3d10core`, `dxgi`, `winemetal`; the
   file `DXMT` names the build, and wined3d's versions are kept in `lib/wine/wined3d/`); D3D9 and
-  older through wined3d over OpenGL. No Vulkan in this build yet, so no DXVK.
+  older through wined3d over OpenGL. Vulkan 1.3 through MoltenVK 1.4.2 (`lib/libMoltenVK.dylib`,
+  license in `share/licenses/`) for games that use Vulkan directly. No DXVK (see Graphics plan).
 
 ## Tests
 
@@ -151,8 +155,11 @@ rather than an Actions artifact, because the account's artifact storage is share
 and was full. The run id and sums of the build in use are recorded in `dxmt/BUILD`. `scripts/add-dxmt.sh` fetches that release, checks it against
 `dxmt/BUILD` and puts it into a runner (`--remove` puts wined3d back); `package-runner.sh` calls it.
 
-D3D10/11 through DXMT (3Shain/dxmt, Metal); DXVK over MoltenVK where that works; wined3d over
-OpenGL as the fallback, and first for D3D9.
+D3D10/11 through DXMT (3Shain/dxmt, Metal); wined3d over OpenGL for D3D9 and older; Vulkan through
+MoltenVK. DXVK doesn't run on MoltenVK: DXVK 3.1.1 turns the device down with "Device does not
+support required feature 'geometryShader'" (measured 2026-11-19 with `tests/d3d9_device.c`), because
+Metal has no geometry shaders and DXVK requires them for every API. Making it work means a DXVK
+fork (as Gcenx's DXVK-macOS did for 1.10), so it's left out while D3D9 runs on wined3d.
 
 ## Why Rosetta and not FEX (measured 2026-11-19)
 
