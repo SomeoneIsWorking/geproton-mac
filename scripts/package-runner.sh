@@ -2,9 +2,10 @@
 # Install the built Wine as a self-contained runner in dist/<name>: bin/wine (wrapper), bin/wine.real,
 # bin/wineserver, lib/wine/..., and the x86_64 host libraries (gnutls, freetype, ...) in lib/.
 # Debug info is stripped; stripped Mach-O files are re-signed ad hoc (as the linker signed them).
+# DXMT (D3D10/11 on Metal, the build named in dxmt/BUILD) is added with scripts/add-dxmt.sh; NO_DXMT=1 skips it.
 # Usage: scripts/package-runner.sh [name]   (default GE-Proton11-12-macos-x86_64)
 set -eu
-case "${1:-}" in -h|--help) sed -n 2,5p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n 2,6p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 NAME=${1:-GE-Proton11-12-macos-x86_64}
 D=$ROOT/dist/$NAME
@@ -31,4 +32,5 @@ exec "$here/wine.real" "$@"
 WRAP
 chmod +x "$D/bin/wine"
 echo "$NAME" > "$D/version"
+[ -n "${NO_DXMT:-}" ] || "$ROOT/scripts/add-dxmt.sh" "$D"
 du -sh "$D"

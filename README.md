@@ -12,7 +12,8 @@ section 2, unchanged, then the macOS layer in `patches/macos/`.
     scripts/prep-wine.sh     # GE patch set + macOS layer onto src/proton-ge/wine
     scripts/build-deps.sh    # x86_64 gmp, nettle, gnutls, freetype into build/deps
     scripts/build-wine.sh    # configure (first run) and make into build/wine
-    scripts/package-runner.sh   # self-contained runner in dist/GE-Proton11-12-macos-x86_64
+    scripts/package-runner.sh   # self-contained runner in dist/GE-Proton11-12-macos-x86_64, with DXMT
+    scripts/install-runner.sh   # clone it into openSU's runners folder (no extra disk space)
 
 Each takes `--help`. Sources go in `src/` and builds in `build/`, both gitignored.
 
@@ -59,6 +60,16 @@ Measured with `scripts/fumarole-runs.sh` (Snakebird title menu): before, 0 of 4 
 it (and 0 of 1 on upstream 11.0); after, 5 of 5 from the build tree and 3 of 3 from the packaged
 runner, about 15 s each.
 
+### DXMT needs a window hook from winemac.drv (`patches/macos/0003`)
+
+DXMT's `winemetal.so` finds the macOS driver's Metal helpers through `dlsym(RTLD_DEFAULT,
+"macdrv_functions")`. Wine builds its Unix libraries with hidden symbols, so the lookup failed
+("Failed to create metal view, it seems like your Wine has no exported symbols needed by DXMT"), and
+DXMT aborted. DXMT also reads the window data in Wine 8's layout, and since Wine 9 a window only
+has a client view once a GL or Vulkan surface exists. The patch exports the table, with a
+`get_win_data` that returns Wine 8's layout and creates the client view the way winemac's own Vulkan
+path does.
+
 Linux-only parts that build but do nothing here (not compiled or never enabled): winex11 and
 winewayland drivers (configured `--without-x --without-wayland`), ALSA/PulseAudio/udev, esync,
 fsync, ntsync, the Steam runtime, NVIDIA libraries.
@@ -84,6 +95,11 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   `fumarole launch 357300 --wine dist/GE-Proton11-12-macos-x86_64/bin/wine`; the in-game
   steamclient signs on to Steam over TLS (Schannel on the bundled gnutls).
 
+- 2026-11-19: DXMT in the runner. `tests/d3d11_device.c` gets feature level 11_0 on Metal ("Apple
+  M2", vendor 106b) and presents 30 frames, 32-bit and 64-bit; on wined3d it was feature level 9_3.
+  The D3D9 test still passes on wined3d, and Snakebird reached its menu 2 of 2 times (24 s, 15 s).
+  Installed for openSU at `~/Library/Application Support/openSU/wine/runners/GE-Proton11-12-macos-x86_64`.
+
 ## Prior art used
 
 - CrossOver (CodeWeavers, LGPL): the lcall/lretq idea for Rosetta (hack 20760), via public reports
@@ -92,7 +108,7 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
 
 ## Runner layout (for openSU and fumarole)
 
-`dist/GE-Proton11-12-macos-x86_64/`, about 440 MB:
+`dist/GE-Proton11-12-macos-x86_64/`, about 490 MB:
 
 - `bin/wine`: wrapper that puts `../lib` on `DYLD_FALLBACK_LIBRARY_PATH` (Wine dlopens gnutls and
   freetype by name) and execs `bin/wine.real`, the x86_64 loader (runs under Rosetta 2).
@@ -100,7 +116,9 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   `lib/wine/x86_64-unix` (Mach-O); `lib/*.dylib` (gnutls, nettle, gmp, freetype).
 - Use: `WINEPREFIX=<prefix> <runner>/bin/wine <exe>`. New WoW64, so 32-bit games need nothing
   extra; set `WINEDLLOVERRIDES="mscoree,mshtml="` on a fresh prefix to skip the Mono/Gecko
-  dialogs. Graphics: wined3d over OpenGL (no Vulkan in this build yet, so no DXVK).
+  dialogs. Graphics: D3D10/11 through DXMT on Metal (`d3d11`, `d3d10core`, `dxgi`, `winemetal`; the
+  file `DXMT` names the build, and wined3d's versions are kept in `lib/wine/wined3d/`); D3D9 and
+  older through wined3d over OpenGL. No Vulkan in this build yet, so no DXVK.
 
 ## Tests
 
@@ -113,7 +131,8 @@ DXMT needs full Xcode (its shaders compile with `metal`), which this Mac doesn't
 in CI: `.github/workflows/dxmt.yml` on GitHub's macOS runners, pinned to a DXMT commit. It publishes
 `dxmt-<short sha>.tar.gz` (the DLLs, `winemetal.so`, `SOURCE` and `SHA256SUMS`) as a release asset
 rather than an Actions artifact, because the account's artifact storage is shared with other repos
-and was full. The run id and sums of the build in use are recorded in `dxmt/BUILD`.
+and was full. The run id and sums of the build in use are recorded in `dxmt/BUILD`. `scripts/add-dxmt.sh` fetches that release, checks it against
+`dxmt/BUILD` and puts it into a runner (`--remove` puts wined3d back); `package-runner.sh` calls it.
 
 D3D10/11 through DXMT (3Shain/dxmt, Metal); DXVK over MoltenVK where that works; wined3d over
 OpenGL as the fallback, and first for D3D9.
