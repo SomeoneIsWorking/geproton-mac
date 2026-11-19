@@ -1,0 +1,30 @@
+# DXMT build in use (from .github/workflows/dxmt.yml)
+source: 3Shain/dxmt 0df86108348bab2aaa5c4610a5eb63a9de9047ac
+run: 44587948910
+release: dxmt-0df8610
+fetch: gh release download dxmt-0df8610 -D dist/dxmt-dl
+sha256 dxmt-0df8610.tar.gz: 97239ba93885a8be1d683996d406d8bb7c08ee290c0a13bc8896fc8838815685
+
+# SHA256SUMS inside the tarball
+259769f9d0614302fddbc4c23a873a4c7d7ff153c79242b64747f4b1c77b63b4  ./i386-windows/d3d10core.dll
+aec87d8ba69b66768ea53be8efbb2e9aa5e06f2bdfdca7139c84f59e2acfb104  ./i386-windows/d3d10core.dll.a
+609586bc5f0f1355fcbddd79eb4f5c9a344ac34017c57097389da06335018ca4  ./i386-windows/d3d11.dll
+1fd6efb64b96b810d4fa9dbdf3624a539521aea2079a2ab29ad937c8095b5541  ./i386-windows/d3d11.dll.a
+aafe447a99697c4402fec6df7a6af432811199b88a854efefb82668bf7dcfe97  ./i386-windows/dxgi.dll
+c8482ad64b7512480ec5e7589936e7dd06cc90a7690fdc26355c6c9716795c26  ./i386-windows/dxgi.dll.a
+60d9094f7dd27de061bf6eca301abdf3b9a904485dd3a445027ba4a835692e6c  ./i386-windows/winemetal.dll
+5d6991fb2c97c592ae492b287eba8019a1ad693785054ad34412fed30acb90f7  ./i386-windows/winemetal.dll.a
+7834a7ae5e67a658e256bbcd6cd1e1b40fb82c9f59070fbca933ac56f64c49a5  ./SOURCE
+46981900f3b7eb7de255a4d871ea8b7392b7bc35babbb56032156c175e3d7cca  ./x86_64-unix/winemetal.so
+1bdb98e9236aae14ece5248cb22926a6528e19fb92ebd2d2b495edb7a198c5ea  ./x86_64-windows/d3d10core.dll
+e145b930faf99bc5def12f537c0e41bfc832b31b52f9b3335cc4c2557352ef25  ./x86_64-windows/d3d10core.dll.a
+fd13f274fe9b4a22f1bd676fa2878a08acf381156cd5b79fdd1984c31e7d4692  ./x86_64-windows/d3d11.dll
+bc264e97eb290cf29b7441487bdf4b71a77626cff3942c086040dc9356c1de86  ./x86_64-windows/d3d11.dll.a
+3fefc7c1979aa70f4a3af2e81877726d7c89c5659bcfb400cd27c72f1cadd6cb  ./x86_64-windows/dxgi.dll
+3863e49353b34276b9ab0750b170d8a0363774139d3ce71cc8a4ca07303361b1  ./x86_64-windows/dxgi.dll.a
+d8ba73f9ee1a8ac4149afe2f01b81de73d7d89150ba44631e53bf63fbbcec265  ./x86_64-windows/nvapi64.dll
+53e6121c6ad781b7eb9b72b24c555059094d134618eca1650ff87eb6039a5e7a  ./x86_64-windows/nvapi64.dll.a
+5e2f2e22c778cc988b1b66038a4bf387364d41643eb2a0a8657003215f52887f  ./x86_64-windows/nvngx.dll
+326119b8602dcb13b2fd3fbd249bf2d57d2f329bc6d96bdc9c44689c5863b2d7  ./x86_64-windows/nvngx.dll.a
+55dd099e1447477838209f07b706c74f66eb6008807a1b6378290ef08b93af8d  ./x86_64-windows/winemetal.dll
+110eee09ef79acf8f995af59e23ccf10c4be8c0fdd909d81f2d97dfa75c61b32  ./x86_64-windows/winemetal.dll.a
