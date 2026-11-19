@@ -49,3 +49,13 @@ fsync, ntsync, the Steam runtime, NVIDIA libraries.
 
 D3D10/11 through DXMT (3Shain/dxmt, Metal); DXVK over MoltenVK where that works; wined3d over
 OpenGL as the fallback, and first for D3D9.
+
+## Why Rosetta and not FEX (measured 2026-11-19)
+
+FEX runs inside Wine as Windows arm64 DLLs (`libarm64ecfex.dll`, `libwow64fex.dll`), so it needs an
+arm64 Wine, and all Windows arm64 code keeps the thread's TEB in register x18. macOS zeroes x18
+whenever a thread is switched out: a native test that set x18 read back 0 after `usleep` and
+`sched_yield`, and kept it only across a non-blocking `getpid`. So Wine's own arm64 PE code and
+FEX lose their TEB at the first context switch. Wine handles 16 KB host pages already; x18 is the
+blocker. Making it work means rebuilding every arm64 PE module (Wine's and FEX's) to find the TEB
+some other way, which is a research project, not a build fix.
