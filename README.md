@@ -58,7 +58,9 @@ it's not a GE patch. The patch enters 64-bit code with a far call (`lcall`) and 
 
 Measured with `scripts/fumarole-runs.sh` (Snakebird title menu): before, 0 of 4 launches reached
 it (and 0 of 1 on upstream 11.0); after, 5 of 5 from the build tree and 3 of 3 from the packaged
-runner, about 15 s each.
+runner, about 15 s each. (Correction, same day: those runs had Wine's audio switched off in that
+prefix, `HKCU\Software\Wine\Drivers` `Audio=""`, left over from ruling audio out. With audio on,
+the game also needed `patches/macos/0004`; see below.)
 
 ### DXMT needs a window hook from winemac.drv (`patches/macos/0003`)
 
@@ -69,6 +71,17 @@ DXMT aborted. DXMT also reads the window data in Wine 8's layout, and since Wine
 has a client view once a GL or Vulkan surface exists. The patch exports the table, with a
 `get_win_data` that returns Wine 8's layout and creates the client view the way winemac's own Vulkan
 path does.
+
+### Start-up hang in the microphone check (`patches/macos/0004`)
+
+At start-up winmm asks every audio endpoint whether it supports a format, and winecoreaudio answered
+that for the microphone by building an input AudioUnit. On this Mac (macOS 26, built-in microphone)
+attaching the device to an input unit blocks forever in coreaudiod, and a plain native program doing
+the same blocks too, so a game that never records hung before its first frame. That was Snakebird
+under openSU on a fresh prefix. The patch answers the capture format question from the requested
+format and an AudioConverter test, which is the same decision the stream setup makes, so only a game
+that actually opens a capture stream touches the microphone. `tests/audio_probe.c` opens the default
+speaker or microphone and times each step.
 
 Linux-only parts that build but do nothing here (not compiled or never enabled): winex11 and
 winewayland drivers (configured `--without-x --without-wayland`), ALSA/PulseAudio/udev, esync,
@@ -99,6 +112,10 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   M2", vendor 106b) and presents 30 frames, 32-bit and 64-bit; on wined3d it was feature level 9_3.
   The D3D9 test still passes on wined3d, and Snakebird reached its menu 2 of 2 times (24 s, 15 s).
   Installed for openSU at `~/Library/Application Support/openSU/wine/runners/GE-Proton11-12-macos-x86_64`.
+
+- 2026-11-19: Snakebird with audio on reaches its menu through fumarole 2 of 2 (29 s, 16 s) and, on a
+  fresh prefix with plain `bin/wine` and no Steam (openSU's launch), after 20 s. It hung there before
+  patch 0004.
 
 ## Prior art used
 
