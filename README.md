@@ -76,7 +76,10 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   window. The same game on fedora with GE-Proton11-12 renders, so the fault is in the macOS build.
   Ruled out with `tests/`: threads and heaps, suspend/get/set context, suspended-start threads,
   write-watch, all in 32-bit and 64-bit; audio (fails the same with the audio driver off).
-  wined3d also gets a legacy GL 2.1 context, so GE's GLSL 3.30 gamma shader fails (separate issue).
+  (Correction, same day: wined3d does get a core context, `4.1 Metal`, GLSL 4.10, checked with
+  `tests/d3d9_device.c`. The `GL_INVALID_ENUM` lines are sticky errors from Apple's GL, and the
+  failing GLSL 3.30 gamma shader belongs to GE's fullscreen hack in `opengl32`, which compiles it
+  in a legacy context; it doesn't affect rendering.)
 - 2026-11-19: fixed by `patches/macos/0002` (see above). Snakebird reaches its title menu through
   `fumarole launch 357300 --wine dist/GE-Proton11-12-macos-x86_64/bin/wine`; the in-game
   steamclient signs on to Steam over TLS (Schannel on the bundled gnutls).
