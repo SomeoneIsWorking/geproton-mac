@@ -54,6 +54,17 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
 
 - 2026-11-19: builds; a fresh prefix comes up as Windows 10, and 64-bit and 32-bit (WoW64) `cmd`
   run under Rosetta. First prefix takes about 30 s.
+- 2026-11-19: Snakebird (Unity 4.6, D3D9, x86) through fumarole: signs in, Unity starts on wined3d,
+  then Mono's heap (created right after `mono.dll` loads) turns invalid and the game hangs with no
+  window. The same game on fedora with GE-Proton11-12 renders, so the fault is in the macOS build.
+  Ruled out with `tests/`: threads and heaps, suspend/get/set context, suspended-start threads,
+  write-watch, all in 32-bit and 64-bit; audio (fails the same with the audio driver off).
+  wined3d also gets a legacy GL 2.1 context, so GE's GLSL 3.30 gamma shader fails (separate issue).
+
+## Tests
+
+`tests/build-tests.sh` builds each `tests/*.c` as a 32-bit and a 64-bit .exe (clang-cl, xwin SDK).
+Run one with `build/wine/wine tests/build/<name>32.exe`; each prints `ok:` or `FAIL:`.
 
 ## Graphics plan
 
