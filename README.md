@@ -106,6 +106,11 @@ Run one with `build/wine/wine tests/build/<name>32.exe`; each prints `ok:` or `F
 
 ## Graphics plan
 
+DXMT needs full Xcode (its shaders compile with `metal`), which this Mac doesn't have, so it's built
+in CI: `.github/workflows/dxmt.yml` on GitHub's macOS runners, pinned to a DXMT commit. The artifact
+`dxmt-<sha>` holds the DLLs, `winemetal.so` and `SHA256SUMS`; the run id and sums of the build in use
+are recorded in `dxmt/BUILD`.
+
 D3D10/11 through DXMT (3Shain/dxmt, Metal); DXVK over MoltenVK where that works; wined3d over
 OpenGL as the fallback, and first for D3D9.
 
