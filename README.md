@@ -126,4 +126,5 @@ whenever a thread is switched out: a native test that set x18 read back 0 after 
 `sched_yield`, and kept it only across a non-blocking `getpid`. So Wine's own arm64 PE code and
 FEX lose their TEB at the first context switch. Wine handles 16 KB host pages already; x18 is the
 blocker. Making it work means rebuilding every arm64 PE module (Wine's and FEX's) to find the TEB
-some other way, which is a research project, not a build fix.
+some other way, which is a research project, not a build fix. The plan for that, with the
+replacement register measured, is in [docs/arm64-x18.md](docs/arm64-x18.md).
