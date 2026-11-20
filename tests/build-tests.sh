@@ -12,7 +12,7 @@ for c in "$T"/*.c; do
     tgt=i686-pc-windows-msvc; [ $a = x86_64 ] && tgt=x86_64-pc-windows-msvc
     sfx=32; [ $a = x86_64 ] && sfx=64
     $LLVM/clang-cl --target=$tgt -O2 /MT -fuse-ld=lld -imsvc "$X/crt/include" -imsvc "$X/sdk/include/ucrt" -imsvc "$X/sdk/include/um" -imsvc "$X/sdk/include/shared" \
-      -Fe"$T/build/${n}${sfx}.exe" -Fo"$T/build/${n}${sfx}.obj" /Tc"$c" /link user32.lib d3d9.lib d3d11.lib dxgi.lib dxguid.lib ole32.lib /libpath:"$X/crt/lib/$a" /libpath:"$X/sdk/lib/um/$a" /libpath:"$X/sdk/lib/ucrt/$a"
+      -Fe"$T/build/${n}${sfx}.exe" -Fo"$T/build/${n}${sfx}.obj" /Tc"$c" /link user32.lib gdi32.lib d3d9.lib d3d11.lib dxgi.lib dxguid.lib ole32.lib /libpath:"$X/crt/lib/$a" /libpath:"$X/sdk/lib/um/$a" /libpath:"$X/sdk/lib/ucrt/$a"
   done
 done
 ls "$T/build"/*.exe

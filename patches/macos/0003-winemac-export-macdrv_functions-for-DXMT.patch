@@ -4,12 +4,48 @@ Subject: [PATCH] winemac.drv: export macdrv_functions for DXMT
 DXMT's winemetal.so looks up dlsym(RTLD_DEFAULT, "macdrv_functions") to put a Metal layer on a
 window. Unix libs are built with hidden symbols, and DXMT reads window data in Wine 8's layout, so
 export a table whose get_win_data returns that layout and creates the client view on demand.
+win32u only moves the client surfaces its own GL and Vulkan code registers, so winemac keeps this
+one in step with the window itself (WindowPosChanged) and detaches it in DestroyWindow; without
+that a DXMT game drew at its old size after its window grew.
 ---
+diff --git a/dlls/winemac.drv/macdrv.h b/dlls/winemac.drv/macdrv.h
+index 0cade445..6cfb16d6 100644
+--- a/dlls/winemac.drv/macdrv.h
++++ b/dlls/winemac.drv/macdrv.h
+@@ -178,6 +178,7 @@ extern BOOL macdrv_SystemParametersInfo(UINT action, UINT int_param, void *ptr_p
+     HWND                hwnd;                   /* hwnd that this private data belongs to */
+     macdrv_window       cocoa_window;
+     macdrv_view         client_view;
++    struct macdrv_client_surface *dxmt_surface; /* client view made for DXMT, kept in step with the window here */
+     struct window_rects rects;                  /* window rects in monitor DPI, relative to parent client area */
+     int                 pixel_format;           /* pixel format for GL */
+     HANDLE              drag_event;             /* event to signal that Cocoa-driven window dragging has ended */
 diff --git a/dlls/winemac.drv/window.c b/dlls/winemac.drv/window.c
-index 114c9304..21266c28 100644
+index 114c9304..23c38c91 100644
 --- a/dlls/winemac.drv/window.c
 +++ b/dlls/winemac.drv/window.c
-@@ -2164,3 +2164,86 @@ void init_win_context(void)
+@@ -1247,6 +1247,12 @@ void macdrv_DestroyWindow(HWND hwnd)
+     if (hwnd == get_capture()) macdrv_SetCapture(0, 0);
+     if (data->drag_event) NtSetEvent(data->drag_event, NULL);
+ 
++    if (data->dxmt_surface)
++    {
++        macdrv_client_surface_detach(&data->dxmt_surface->client);
++        client_surface_release(&data->dxmt_surface->client);
++        data->dxmt_surface = NULL;
++    }
+     destroy_cocoa_window(data);
+ 
+     CFDictionaryRemoveValue(win_datas, hwnd);
+@@ -1645,6 +1651,7 @@ void macdrv_WindowPosChanged(HWND hwnd, HWND insert_after, HWND owner_hint, UINT
+     }
+ 
+ done:
++    if (data->dxmt_surface) macdrv_client_surface_update(&data->dxmt_surface->client);
+     release_win_data(data);
+ }
+ 
+@@ -2164,3 +2171,95 @@ void init_win_context(void)
      pthread_mutex_init(&win_data_mutex, &attr);
      pthread_mutexattr_destroy(&attr);
  }
@@ -41,10 +77,19 @@ index 114c9304..21266c28 100644
 +    if (!data->client_view)
 +    {
 +        /* Wine 9+ only gives a window a client view once a GL or Vulkan surface exists; make one
-+           the way winemac's Vulkan path does. win32u detaches it when the window goes away. */
++           the way winemac's Vulkan path does. win32u only moves and detaches surfaces its own GL
++           and Vulkan code registered, so WindowPosChanged and DestroyWindow look after this one. */
++        struct macdrv_client_surface *surface;
++
 +        release_win_data(data);
-+        if (!macdrv_client_surface_create(hwnd)) return NULL;
-+        if (!(data = get_win_data(hwnd))) return NULL;
++        if (!(surface = macdrv_client_surface_create(hwnd))) return NULL;
++        if (!(data = get_win_data(hwnd)))
++        {
++            client_surface_release(&surface->client);
++            return NULL;
++        }
++        if (data->dxmt_surface) client_surface_release(&data->dxmt_surface->client);
++        data->dxmt_surface = surface;
 +    }
 +    TRACE("hwnd %p client view %p\n", hwnd, data->client_view);
 +    if (!(ret = malloc(sizeof(*ret))))

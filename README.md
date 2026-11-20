@@ -132,6 +132,19 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
     not shown (it counts the transparent window), so A has no timing.
   - Picked A: it works for every kind of window content (OpenGL, Metal, GDI-drawn launchers).
 
+- 2026-11-20: step b, the socket (`patches/macos/0005`, contract in the plan above), proven with
+  `tests/embed/client.py` standing in for openSU:
+  - `tests/embed_input.c`: the screen is openSU's 1280x720 from the program's first look; focus,
+    keys (a, b with their chars), a click at (50,60) landing at (50,60), the wheel, and a screen
+    change to 1600x900 arriving as WM_DISPLAYCHANGE, after which a click at (10,10) lands at (10,10).
+  - Vampire Survivors (`fumarole launch 1794680 -- -force-d3d11`, Player.log "[quote removed]"
+): shown live in the host, a click through the socket gets past its warning screen, and
+    after the screen change the game redraws at 1600x900. That needed two fixes outside the socket:
+    `0006` (win32u kept the old size as an emulated mode and scaled everything) and `0003` keeping
+    DXMT's view sized with its window (a DXMT game drew at its old size after any window resize).
+  - Wine's explorer.exe also connects (it makes the first display query in a prefix), so a `hello`
+    without windows is normal; a game is up once a `window` message arrives.
+
 ## Prior art used
 
 - CrossOver (CodeWeavers, LGPL): the lcall/lretq idea for Rosetta (hack 20760), via public reports
