@@ -1,0 +1,332 @@
+From: geproton-mac
+Subject: [PATCH] arm64 macOS: TEB in a pthread key, shared user data above 4 GB, 16 KB loader
+
+Three things a native arm64 Wine needs on macOS, all off unless the build defines them
+(scripts/build-wine-arm64.sh), so other builds are unchanged:
+
+- macOS zeroes x18 whenever a thread is switched out, so Windows code loses its TEB at an arbitrary
+  instruction. With WINE_TEB_TSD_SLOT the TEB lives in that pthread key (claimed at start-up) and
+  NtCurrentTeb() and ntdll's assembly read it through TPIDRRO_EL0 (__ASM_LOAD_TEB in wine/asm.h).
+- An arm64 macOS process can't map anything below 4 GB: WINE_USER_SHARED_DATA moves
+  KUSER_SHARED_DATA up, and TEBs lose their below-2 GB limit (there is no 32-bit code to reach them).
+- The loader is linked without the 4 KB pagezero and alignment that arm64 macOS refuses to exec.
+
+Proven with tests/arm64/teb_switch.c: 64 threads x 20000 sleeps, yields and spins kept their TEB.
+---
+diff --git a/configure.ac b/configure.ac
+index ae1a3e95..cf72e2a5 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -945,7 +945,11 @@ case $host_os in
+     AC_SUBST(SECURITY_LIBS,"-framework Security -framework CoreFoundation")
+     AC_SUBST(SYSTEMCONFIGURATION_LIBS,"-framework SystemConfiguration")
+ 
+-    WINELOADER_LDFLAGS="-Wl,-segalign,0x1000,-pagezero_size,0x1000,-sectcreate,__TEXT,__info_plist,loader/wine_info.plist"
++    dnl arm64 macOS kills executables with a __PAGEZERO under 4 GB or 4 KB-aligned segments
++    case $HOST_ARCH in
++      aarch64) WINELOADER_LDFLAGS="-Wl,-sectcreate,__TEXT,__info_plist,loader/wine_info.plist" ;;
++      *) WINELOADER_LDFLAGS="-Wl,-segalign,0x1000,-pagezero_size,0x1000,-sectcreate,__TEXT,__info_plist,loader/wine_info.plist" ;;
++    esac
+ 
+     case $HOST_ARCH in
+       i386) wine_use_preloader=yes ;;
+diff --git a/dlls/kernel32/process.c b/dlls/kernel32/process.c
+index bec45f0d..69f1226b 100644
+--- a/dlls/kernel32/process.c
++++ b/dlls/kernel32/process.c
+@@ -40,7 +40,7 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(process);
+ 
+-static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)WINE_USER_SHARED_DATA;
+ 
+ typedef struct
+ {
+diff --git a/dlls/kernel32/sync.c b/dlls/kernel32/sync.c
+index 8ebc2bb7..b66b86e3 100644
+--- a/dlls/kernel32/sync.c
++++ b/dlls/kernel32/sync.c
+@@ -43,7 +43,7 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(sync);
+ 
+-static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)WINE_USER_SHARED_DATA;
+ 
+ 
+ static void get_create_object_attributes( OBJECT_ATTRIBUTES *attr, UNICODE_STRING *nameW,
+diff --git a/dlls/kernelbase/sync.c b/dlls/kernelbase/sync.c
+index 86b4ed8c..bbd7db99 100644
+--- a/dlls/kernelbase/sync.c
++++ b/dlls/kernelbase/sync.c
+@@ -40,7 +40,7 @@
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(sync);
+ 
+-static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)WINE_USER_SHARED_DATA;
+ 
+ /* check if current version is NT or Win95 */
+ static inline BOOL is_version_nt(void)
+diff --git a/dlls/ntdll/signal_arm64.c b/dlls/ntdll/signal_arm64.c
+index 80a9466d..71dbb825 100644
+--- a/dlls/ntdll/signal_arm64.c
++++ b/dlls/ntdll/signal_arm64.c
+@@ -375,7 +375,8 @@ __ASM_GLOBAL_FUNC( KiUserCallbackDispatcher,
+                    ".seh_handler user_callback_handler, @except\n\t"
+                    "ldr x0, [sp]\n\t"             /* args */
+                    "ldp w1, w2, [sp, #0x08]\n\t"  /* len, id */
+-                   "ldr x3, [x18, 0x60]\n\t"      /* peb */
++                   __ASM_LOAD_TEB("x3")
++                   "ldr x3, [x3, 0x60]\n\t"      /* peb */
+                    "ldr x3, [x3, 0x58]\n\t"       /* peb->KernelCallbackTable */
+                    "ldr x15, [x3, x2, lsl #3]\n\t"
+                    "blr x15\n\t"
+@@ -775,7 +776,8 @@ __ASM_GLOBAL_FUNC( RtlRaiseException,
+                    "ldr w2, [x1]\n\t"            /* context->ContextFlags */
+                    "orr w2, w2, #0x20000000\n\t" /* CONTEXT_UNWOUND_TO_CALL */
+                    "str w2, [x1]\n\t"
+-                   "ldr x3, [x18, #0x60]\n\t"    /* peb */
++                   __ASM_LOAD_TEB("x3")
++                   "ldr x3, [x3, #0x60]\n\t"    /* peb */
+                    "ldrb w2, [x3, #2]\n\t"       /* peb->BeingDebugged */
+                    "cbnz w2, 1f\n\t"
+                    "bl dispatch_exception\n"
+@@ -879,7 +881,8 @@ __ASM_GLOBAL_FUNC( DbgUiRemoteBreakin,
+                    ".seh_save_fplr_x 16\n\t"
+                    ".seh_endprologue\n\t"
+                    ".seh_handler DbgUiRemoteBreakin_handler, @except\n\t"
+-                   "ldr x0, [x18, #0x60]\n\t"       /* NtCurrentTeb()->Peb */
++                   __ASM_LOAD_TEB("x0")
++                   "ldr x0, [x0, #0x60]\n\t"       /* NtCurrentTeb()->Peb */
+                    "ldrb w0, [x0, 0x02]\n\t"        /* peb->BeingDebugged */
+                    "cbz w0, 1f\n\t"
+                    "bl DbgBreakPoint\n"
+diff --git a/dlls/ntdll/thread.c b/dlls/ntdll/thread.c
+index 0869b3b4..c4c5ce88 100644
+--- a/dlls/ntdll/thread.c
++++ b/dlls/ntdll/thread.c
+@@ -37,7 +37,7 @@ WINE_DECLARE_DEBUG_CHANNEL(pid);
+ WINE_DECLARE_DEBUG_CHANNEL(timestamp);
+ WINE_DECLARE_DEBUG_CHANNEL(microsecs);
+ 
+-struct _KUSER_SHARED_DATA *user_shared_data = (void *)0x7ffe0000;
++struct _KUSER_SHARED_DATA *user_shared_data = (void *)WINE_USER_SHARED_DATA;
+ 
+ struct debug_info
+ {
+diff --git a/dlls/ntdll/unix/signal_arm64.c b/dlls/ntdll/unix/signal_arm64.c
+index a7b5e227..475ae5af 100644
+--- a/dlls/ntdll/unix/signal_arm64.c
++++ b/dlls/ntdll/unix/signal_arm64.c
+@@ -920,20 +920,20 @@ __ASM_GLOBAL_FUNC( call_user_mode_callback,
+                    "mrs x1, fpcr\n\t"
+                    "mrs x2, fpsr\n\t"
+                    "bfi x1, x2, #0, #32\n\t"
+-                   "ldr x2, [x18]\n\t"            /* teb->Tib.ExceptionList */
++                   "ldr x2, [x4]\n\t"            /* teb->Tib.ExceptionList */
+                    "stp x1, x2, [x29, #0xb0]\n\t"
+ 
+-                   "ldr x7, [x18, #0x378]\n\t"    /* thread_data->syscall_frame */
++                   "ldr x7, [x4, #0x378]\n\t"    /* thread_data->syscall_frame */
+                    "sub x1, sp, #0x330\n\t"       /* sizeof(struct syscall_frame) */
+-                   "str x1, [x18, #0x378]\n\t"    /* thread_data->syscall_frame */
++                   "str x1, [x4, #0x378]\n\t"    /* thread_data->syscall_frame */
+                    "add x8, x29, #0xd0\n\t"
+                    "stp x7, x8, [x1, #0x110]\n\t" /* frame->prev_frame,syscall_cfa */
+-                   "ldr w11, [x18, #0x380]\n\t"   /* thread_data->syscall_trace */
++                   "ldr w11, [x4, #0x380]\n\t"   /* thread_data->syscall_trace */
+                    "cbnz x11, 1f\n\t"
+                    /* switch to user stack */
+                    "mov sp, x0\n\t"               /* user_sp */
+                    "br x3\n"
+-                   "1:\tmov x19, x18\n\t"         /* teb */
++                   "1:\tmov x19, x4\n\t"         /* teb */
+                    "mov x20, x0\n\t"              /* user_sp */
+                    "mov x21, x3\n\t"              /* func */
+                    "mov sp, x1\n\t"
+@@ -1709,7 +1709,8 @@ __ASM_GLOBAL_FUNC( signal_start_thread,
+  */
+ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+                    "hint 34\n\t" /* bti c */
+-                   "ldr x10, [x18, #0x378]\n\t" /* thread_data->syscall_frame */
++                   __ASM_LOAD_TEB("x10")
++                   "ldr x10, [x10, #0x378]\n\t" /* thread_data->syscall_frame */
+                    "stp x18, x19, [x10, #0x90]\n\t"
+                    "stp x20, x21, [x10, #0xa0]\n\t"
+                    "stp x22, x23, [x10, #0xb0]\n\t"
+@@ -1762,7 +1763,8 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+                    __ASM_CFI_CFA_IS_AT2(x22, 0x98, 0x02) /* frame->syscall_cfa */
+                    "and x20, x8, #0xfff\n\t"    /* syscall number */
+                    "ubfx x21, x8, #12, #2\n\t"  /* syscall table number */
+-                   "ldr x16, [x18, #0x370]\n\t" /* thread_data->syscall_table */
++                   __ASM_LOAD_TEB("x16")
++                   "ldr x16, [x16, #0x370]\n\t" /* thread_data->syscall_table */
+                    "add x21, x16, x21, lsl #5\n\t"
+                    "ldr x16, [x21, #16]\n\t"    /* table->ServiceLimit */
+                    "cmp x20, x16\n\t"
+@@ -1780,7 +1782,8 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+                    "cbnz x9, 1b\n"
+                    "2:\tldr x16, [x21]\n\t"     /* table->ServiceTable */
+                    "ldr x23, [x16, x20, lsl 3]\n\t"
+-                   "ldr w11, [x18, #0x380]\n\t" /* thread_data->syscall_trace */
++                   __ASM_LOAD_TEB("x11")
++                   "ldr w11, [x11, #0x380]\n\t" /* thread_data->syscall_trace */
+                    "cbnz x11, " __ASM_LOCAL_LABEL("trace_syscall") "\n\t"
+                    "blr x23\n\t"
+                    "mov sp, x22\n"
+@@ -1870,7 +1873,8 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher,
+                    "b " __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return") )
+ 
+ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher_return,
+-                   "ldr w11, [x18, #0x380]\n\t" /* thread_data->syscall_trace */
++                   __ASM_LOAD_TEB("x11")
++                   "ldr w11, [x11, #0x380]\n\t" /* thread_data->syscall_trace */
+                    "cbnz x11, " __ASM_LOCAL_LABEL("trace_syscall_ret") "\n\t"
+                    "b " __ASM_LOCAL_LABEL("__wine_syscall_dispatcher_return") )
+ 
+@@ -1880,7 +1884,8 @@ __ASM_GLOBAL_FUNC( __wine_syscall_dispatcher_return,
+  */
+ __ASM_GLOBAL_FUNC( __wine_unix_call_dispatcher,
+                    "hint 34\n\t" /* bti c */
+-                   "ldr x10, [x18, #0x378]\n\t" /* thread_data->syscall_frame */
++                   __ASM_LOAD_TEB("x10")
++                   "ldr x10, [x10, #0x378]\n\t" /* thread_data->syscall_frame */
+                    "stp x18, x19, [x10, #0x90]\n\t"
+                    "stp x20, x21, [x10, #0xa0]\n\t"
+                    "stp x22, x23, [x10, #0xb0]\n\t"
+diff --git a/dlls/ntdll/unix/virtual.c b/dlls/ntdll/unix/virtual.c
+index 3a64d0cf..dcc0feab 100644
+--- a/dlls/ntdll/unix/virtual.c
++++ b/dlls/ntdll/unix/virtual.c
+@@ -330,7 +330,7 @@ static const ptrdiff_t max_try_map_step = 0x40000000;
+ static BOOL increase_try_map_step = TRUE;
+ 
+ ULONG_PTR user_space_wow_limit = 0;
+-struct _KUSER_SHARED_DATA *user_shared_data = (void *)0x7ffe0000;
++struct _KUSER_SHARED_DATA *user_shared_data = (void *)WINE_USER_SHARED_DATA;
+ 
+ /* TEB allocation blocks */
+ static void *teb_block;
+@@ -4336,7 +4336,12 @@ TEB *virtual_alloc_first_teb(void)
+         exit(1);
+     }
+ 
++#if defined(__APPLE__) && defined(__aarch64__)
++    /* nothing can be mapped below 4 GB here, and there is no 32-bit code to reach the TEBs */
++    NtAllocateVirtualMemory( NtCurrentProcess(), &teb_block, 0, &total,
++#else
+     NtAllocateVirtualMemory( NtCurrentProcess(), &teb_block, is_win64 ? limit_2g - 1 : 0, &total,
++#endif
+                              MEM_RESERVE | MEM_TOP_DOWN, PAGE_READWRITE );
+     teb_block_pos = 30;
+     ptr = (char *)teb_block + 30 * block_size;
+@@ -4344,7 +4349,33 @@ TEB *virtual_alloc_first_teb(void)
+     NtAllocateVirtualMemory( NtCurrentProcess(), (void **)&ptr, 0, &data_size, MEM_COMMIT, PAGE_READWRITE );
+     peb = (PEB *)((char *)teb_block + 31 * block_size + (is_win64 ? 0 : page_size));
+     teb = init_teb( ptr, FALSE );
++#ifdef WINE_TEB_TSD_SLOT
++    {
++        /* NtCurrentTeb() and the assembly read this key at a fixed slot (wine/asm.h): take keys
++           until it comes up, then give the others back */
++        pthread_key_t spare[WINE_TEB_TSD_SLOT];
++        unsigned int count = 0, i;
++
++        for (;;)
++        {
++            if (pthread_key_create( &teb_key, NULL ))
++            {
++                ERR( "wine: no pthread keys left before key %u\n", WINE_TEB_TSD_SLOT );
++                exit(1);
++            }
++            if (teb_key == WINE_TEB_TSD_SLOT) break;
++            if (teb_key > WINE_TEB_TSD_SLOT || count == ARRAY_SIZE(spare))
++            {
++                ERR( "wine: pthread key %u is already taken (got %lu)\n", WINE_TEB_TSD_SLOT, (unsigned long)teb_key );
++                exit(1);
++            }
++            spare[count++] = teb_key;
++        }
++        for (i = 0; i < count; i++) pthread_key_delete( spare[i] );
++    }
++#else
+     pthread_key_create( &teb_key, NULL );
++#endif
+     pthread_setspecific( teb_key, teb );
+     return teb;
+ }
+diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
+index f769c3fa..f0730330 100644
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -89,7 +89,7 @@ static BOOL steam_overlay_suppresses_hardware_input(UINT flags, const INPUT *inp
+            NtWaitForSingleObject( steam_overlay_event, FALSE, &timeout ) == STATUS_WAIT_0;
+ }
+ 
+-static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)0x7ffe0000;
++static const struct _KUSER_SHARED_DATA *user_shared_data = (struct _KUSER_SHARED_DATA *)WINE_USER_SHARED_DATA;
+ 
+ static LONG atomic_load_long( const volatile LONG *ptr )
+ {
+diff --git a/include/ddk/wdm.h b/include/ddk/wdm.h
+index 8e093c92..a8282a9d 100644
+--- a/include/ddk/wdm.h
++++ b/include/ddk/wdm.h
+@@ -1253,6 +1253,12 @@ typedef enum _ALTERNATIVE_ARCHITECTURE_TYPE
+ #define NX_SUPPORT_POLICY_OPTIN         2
+ #define NX_SUPPORT_POLICY_OPTOUT        3
+ 
++/* Where Wine maps KUSER_SHARED_DATA. Windows has it at 0x7ffe0000 on every architecture, but an
++ * arm64 macOS process can't map anything below 4 GB, so that build moves it up. */
++#ifndef WINE_USER_SHARED_DATA
++#define WINE_USER_SHARED_DATA 0x7ffe0000
++#endif
++
+ typedef struct _KUSER_SHARED_DATA {
+     ULONG TickCountLowDeprecated;                          /* 0x000 */
+     ULONG TickCountMultiplier;                             /* 0x004 */
+diff --git a/include/wine/asm.h b/include/wine/asm.h
+index 172d7c8a..586aeadf 100644
+--- a/include/wine/asm.h
++++ b/include/wine/asm.h
+@@ -318,4 +318,19 @@
+                        "bx r0" )
+ #endif
+ 
++#if defined(__aarch64__) || defined(__arm64ec__)
++/* Load the current TEB into reg. Windows keeps it in x18, but macOS zeroes x18 whenever a thread
++ * is switched out, so the arm64 macOS build keeps it in pthread key WINE_TEB_TSD_SLOT instead,
++ * read through TPIDRRO_EL0 (the thread's pthread data; the low 3 bits hold the CPU number). */
++#ifdef WINE_TEB_TSD_SLOT
++#define __ASM_STR2(x) #x
++#define __ASM_STR(x) __ASM_STR2(x)
++#define __ASM_LOAD_TEB(reg) "mrs " reg ", tpidrro_el0\n\t" \
++    "and " reg ", " reg ", #~7\n\t" \
++    "ldr " reg ", [" reg ", #(" __ASM_STR(WINE_TEB_TSD_SLOT) "*8)]\n\t"
++#else
++#define __ASM_LOAD_TEB(reg) "mov " reg ", x18\n\t"
++#endif
++#endif
++
+ #endif  /* __WINE_WINE_ASM_H */
+diff --git a/include/winnt.h b/include/winnt.h
+index 32569e09..32e8ec1a 100644
+--- a/include/winnt.h
++++ b/include/winnt.h
+@@ -2519,6 +2519,15 @@ static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)
+ {
+     return (struct _TEB *)__readfsdword( 0x18 );
+ }
++#elif (defined(__aarch64__) || defined(__arm64ec__)) && (defined(__GNUC__) || defined(__clang__)) && defined(WINE_TEB_TSD_SLOT)
++/* arm64 macOS zeroes x18 on context switches; Wine keeps the TEB in a fixed pthread key there,
++ * read through TPIDRRO_EL0 (low 3 bits are the CPU number) */
++static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)
++{
++    unsigned long long tsd;
++    __asm__("mrs %0, tpidrro_el0" : "=r" (tsd));
++    return ((struct _TEB **)(tsd & ~7ull))[WINE_TEB_TSD_SLOT];
++}
+ #elif (defined(__aarch64__) || defined(__arm64ec__)) && defined(__GNUC__)
+ register struct _TEB *__wine_current_teb __asm__("x18");
+ static FORCEINLINE struct _TEB * WINAPI NtCurrentTeb(void)

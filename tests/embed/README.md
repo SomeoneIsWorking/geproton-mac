@@ -9,8 +9,9 @@ with `-framework OpenGL -framework IOSurface -Wno-deprecated-declarations`, and 
   view), with the chosen way of giving it a CAContext.
 - `host <contextId> [seconds]`: shows a context through a CALayerHost and prints its window number.
   `HOST_FIT=WxH` scales a WxH window to fit, letterboxed, as openSU will.
-- `winid <pid>` (`-framework Foundation -framework CoreGraphics`): one process's on-screen windows,
-  to capture a test's own game window with `screencapture -l` and nothing else.
+- `winid <pid>` (`-framework Foundation -framework CoreGraphics`): one process's on-screen windows
+  with their level and alpha, to capture a test's own game window with `screencapture -l` and
+  nothing else. `client.py` prints it for every process that said hello.
 - `check.sh <producer...>`: hosts the first context the producer prints (`CTX_NTH=n` for the nth) and
   prints the host window's average colour in three captures of that window only. A test colour that
   changes means the hosted picture is live.

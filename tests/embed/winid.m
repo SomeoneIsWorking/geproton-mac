@@ -12,9 +12,10 @@ int main(int argc, char **argv)
     {
         if ([w[(id)kCGWindowOwnerPID] intValue] != pid) continue;
         NSDictionary *b = w[(id)kCGWindowBounds];
-        printf("%u %d,%d %dx%d layer %d %s\n", [w[(id)kCGWindowNumber] unsignedIntValue],
+        printf("%u %d,%d %dx%d layer %d alpha %.2f %s\n", [w[(id)kCGWindowNumber] unsignedIntValue],
                [b[@"X"] intValue], [b[@"Y"] intValue], [b[@"Width"] intValue], [b[@"Height"] intValue],
-               [w[(id)kCGWindowLayer] intValue], [w[(id)kCGWindowName] UTF8String] ?: "");
+               [w[(id)kCGWindowLayer] intValue], [w[(id)kCGWindowAlpha] doubleValue],
+               [w[(id)kCGWindowName] UTF8String] ?: "");
     }
     return 0;
 }
