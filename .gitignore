@@ -2,3 +2,4 @@ build/
 dist/
 src/
 tests/build/
+tests/arm64/build/

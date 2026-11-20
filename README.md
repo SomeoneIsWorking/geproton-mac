@@ -144,6 +144,10 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
     DXMT's view sized with its window (a DXMT game drew at its old size after any window resize).
   - Wine's explorer.exe also connects (it makes the first display query in a prefix), so a `hello`
     without windows is normal; a game is up once a `window` message arrives.
+  - Gravity Circuit embedded through openSU sat at window level 21 (Wine raises fullscreen windows),
+    above openSU and every app. Embedded windows are now held at level 0, let clicks through and
+    never become key; measured at layer 0, alpha 0, hosted live, openSU still the front app.
+    `WINEMAC_EMBED_TEST=hello-only` says hello and nothing else, for openSU's fallback.
 
 ## Prior art used
 

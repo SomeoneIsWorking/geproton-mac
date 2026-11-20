@@ -5,7 +5,7 @@
 
 Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set, prints every message
 winemac sends ("<-") and what it sends back ("->"). It answers hello with the screen size, hosts the
-first window that reports a context with DIR/host (a CALayerHost), checks that the hosted picture
+first window (the next one if it goes away) that reports a context with DIR/host (a CALayerHost), checks that the hosted picture
 changes (DIR/avg on three captures of the host window only, 3 s after it
 appears and again 8 s before the end), and with --inputs sends focus, the
 keys a and b, a left click at (50,60), a wheel click down, then a screen change to 1600x900 and a right
@@ -38,6 +38,7 @@ print(f"socket {path}, game pid {game.pid}", flush=True)
 
 conns, bufs = [], {}
 host = hosted = hosted_size = inputs_at = late_at = None
+hosted_gone = False
 start = time.time()
 
 
@@ -46,7 +47,21 @@ def send(c, msg):
     c.sendall((json.dumps(msg) + "\n").encode())
 
 
+pids = []
+
+
+def check_game_windows():
+    winid = os.path.join(a.tools, "winid")
+    if not os.path.exists(winid):
+        return
+    for pid in pids:
+        r = subprocess.run([winid, str(pid)], capture_output=True, text=True)
+        for line in r.stdout.splitlines():
+            print(f"game window pid {pid}: {line}", flush=True)
+
+
 def check_host():
+    check_game_windows()
     wid = None
     for _ in range(40):
         try:
@@ -109,9 +124,13 @@ try:
                 print("<-", line.decode(), flush=True)
                 msg = json.loads(line)
                 if "hello" in msg:
+                    pids.append(msg.get("pid"))
                     send(s, {"screen": {"width": sw, "height": sh, "scale": 2}})
-                elif msg.get("context") and (hosted is None or (hosted[1] == msg["window"] and
+                elif msg.get("gone") and hosted and hosted[1] == msg["window"]:
+                    hosted_gone = True
+                elif msg.get("context") and (hosted is None or hosted_gone or (hosted[1] == msg["window"] and
                                                                hosted_size != (msg["width"], msg["height"]))):
+                    hosted_gone = False
                     if host and host.poll() is None:
                         host.terminate()
                         host.wait()
