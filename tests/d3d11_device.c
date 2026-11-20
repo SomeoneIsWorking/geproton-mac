@@ -1,13 +1,15 @@
 /* Create a window and a D3D11 device with a swap chain (what a D3D11 game does first), print the
    adapter and feature level and present a few cleared frames. With DXMT installed it runs on Metal.
-   Run: tests/run.sh <wine> tests/build/d3d11_device64.exe */
+   An optional argument keeps it presenting with vsync for that many seconds (a stand-in game).
+   Run: tests/run.sh <wine> tests/build/d3d11_device64.exe [seconds] */
 #define COBJMACROS
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi.h>
 #include <stdio.h>
+#include <stdlib.h>
 
-int main(void)
+int main(int argc, char **argv)
 {
     WNDCLASSA wc = {0};
     HWND hwnd;
@@ -22,7 +24,7 @@ int main(void)
     DXGI_ADAPTER_DESC desc;
     D3D_FEATURE_LEVEL fl;
     HRESULT hr;
-    int i;
+    int i, frames = 30;
 
     wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "d3d11test"; wc.hInstance = GetModuleHandleA(NULL);
     RegisterClassA(&wc);
@@ -37,14 +39,16 @@ int main(void)
         printf("adapter: %ls vendor %04x device %04x, feature level %#x\n", desc.Description, desc.VendorId, desc.DeviceId, fl);
     if (FAILED(hr = IDXGISwapChain_GetBuffer(sc, 0, &IID_ID3D11Texture2D, (void **)&back))) { printf("FAIL: GetBuffer %#lx\n", hr); return 2; }
     if (FAILED(hr = ID3D11Device_CreateRenderTargetView(dev, (ID3D11Resource *)back, NULL, &rtv))) { printf("FAIL: CreateRenderTargetView %#lx\n", hr); return 2; }
-    for (i = 0; i < 30; i++)
+    if (argc > 1) frames = atoi(argv[1]) * 60;
+    for (i = 0; i < frames; i++)
     {
-        float c[4] = {0.0f, (64 + i * 6) / 255.0f, 0.5f, 1.0f};
+        float h = (i % 120) / 120.0f;
+        float c[4] = {h, 1.0f - h, 0.5f, 1.0f};
         ID3D11DeviceContext_OMSetRenderTargets(ctx, 1, &rtv, NULL);
         ID3D11DeviceContext_ClearRenderTargetView(ctx, rtv, c);
         if (FAILED(hr = IDXGISwapChain_Present(sc, 1, 0))) { printf("FAIL: Present %#lx\n", hr); return 3; }
     }
-    printf("ok: device created, 30 frames presented\n");
+    printf("ok: device created, %d frames presented\n", frames);
     ID3D11RenderTargetView_Release(rtv); ID3D11Texture2D_Release(back);
     if (ad) IDXGIAdapter_Release(ad);
     if (dxgidev) IDXGIDevice_Release(dxgidev);

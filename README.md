@@ -120,6 +120,18 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
 - 2026-11-19: Vulkan in the runner: `tests/vulkan_info.c` creates a 1.3 instance and sees "Apple M2,
   Vulkan 1.3" through winevulkan and MoltenVK, 32-bit and 64-bit.
 
+- 2026-11-20: games inside openSU's window (openSU `docs/plans/mac-wine-embed.md`, step a). A game
+  window's picture shown in another process through a CALayerHost, checked by the hosted colours
+  changing (`tests/embed/`):
+  - OpenGL (Gravity Circuit, and a native stand-in drawing like winemac): live with the window's own
+    layer context and the window transparent at the back (A), also when fully covered; nothing shown
+    when the view's layer moves to a new context (B), even with the window still ordered in.
+  - D3D11 on DXMT (`tests/d3d11_device.c` presenting for 12 s at 120 Hz): live with A; with B only
+    when the Metal view gets a separate CAMetalLayer in the new context, then 120 of 120 frames shown,
+    present-to-glass p50 31.5-31.8 ms against 31.5 ms in its own window. Metal reports A's frames as
+    not shown (it counts the transparent window), so A has no timing.
+  - Picked A: it works for every kind of window content (OpenGL, Metal, GDI-drawn launchers).
+
 ## Prior art used
 
 - CrossOver (CodeWeavers, LGPL): the lcall/lretq idea for Rosetta (hack 20760), via public reports
