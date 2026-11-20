@@ -1,7 +1,7 @@
 // Copied from the macos session's stand-in host (2026-11-20); prints its window number too.
 // A stand-in for openSU: shows another process's CAContext in its own window through a
 // CALayerHost (no copy, no Screen Recording permission). Prints its own CPU once a second.
-//   host <contextId> [seconds]
+//   host <contextId> [seconds]   (HOST_FIT=WxH scales a WxH window to fit, letterboxed)
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #include <sys/resource.h>
@@ -31,6 +31,17 @@ int main(int argc, char **argv) {
         CALayerHost *host = [CALayerHost layer];
         host.contextId = contextId;
         host.frame = view.bounds;
+        const char *fit = getenv("HOST_FIT");  /* WxH of the hosted window: scale it to fit, letterboxed */
+        int fw, fh;
+        if (fit && sscanf(fit, "%dx%d", &fw, &fh) == 2 && fw > 0 && fh > 0)
+        {
+            CGFloat k = MIN(view.bounds.size.width / fw, view.bounds.size.height / fh);
+            host.anchorPoint = CGPointZero;
+            host.bounds = CGRectMake(0, 0, fw, fh);
+            host.position = CGPointMake((view.bounds.size.width - fw * k) / 2, (view.bounds.size.height - fh * k) / 2);
+            host.transform = CATransform3DMakeScale(k, k, 1);
+            host.masksToBounds = YES;
+        }
         [view.layer addSublayer:host];
         window.contentView = view;
         [window makeKeyAndOrderFront:nil];
