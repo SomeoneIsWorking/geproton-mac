@@ -83,6 +83,15 @@ format and an AudioConverter test, which is the same decision the stream setup m
 that actually opens a capture stream touches the microphone. `tests/audio_probe.c` opens the default
 speaker or microphone and times each step.
 
+### Frame probe (`patches/macos/0009`)
+
+An embedded window shows through CALayerHost, so openSU never holds a game's pixels. With
+`WINEMAC_FRAME_DUMP=<folder>` winemac reads back the frame at each GL swap (every
+`WINEMAC_FRAME_DUMP_EVERY` swaps, default 60, and the first), saves it as
+`<folder>/frame-<pid>-<swap>.ppm` (`frame-<pid>-latest.ppm` links the newest; `sips -s format png`
+converts it) and prints a `winemac frame-dump:` line on stderr with the size, the share of non-black
+pixels and the mean colour. No such line at all means the game never swaps.
+
 Linux-only parts that build but do nothing here (not compiled or never enabled): winex11 and
 winewayland drivers (configured `--without-x --without-wayland`), ALSA/PulseAudio/udev, esync,
 fsync, ntsync, the Steam runtime, NVIDIA libraries.
