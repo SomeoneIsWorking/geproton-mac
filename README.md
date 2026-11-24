@@ -100,7 +100,19 @@ An embedded window shows through CALayerHost, so openSU never holds a game's pix
 `WINEMAC_FRAME_DUMP_EVERY` swaps, default 60, and the first), saves it as
 `<folder>/frame-<pid>-<swap>.ppm` (`frame-<pid>-latest.ppm` links the newest; `sips -s format png`
 converts it) and prints a `winemac frame-dump:` line on stderr with the size, the share of non-black
-pixels and the mean colour. No such line at all means the game never swaps.
+pixels and the mean colour. No such line at all means the game never swaps. Embedded in openSU it
+also saves the IOSurface handed to the layer openSU shows (`embed-<pid>-<swap>.ppm`, see 0010), and
+`WINEMAC_EMBED_DEBUG=1` prints the hosted layer tree, with each layer's IOSurface contents, once
+that layer is in it. The game's output goes to openSU's game log (`$TMPDIR/openSU/games/`).
+
+### GL games are black inside openSU (`patches/macos/0010`)
+
+openSU shows a Wine window through a CALayerHost of its layer tree. AppKit's GL backing layer
+(`_NSOpenGLViewBackingLayer`) composites from a private surface that doesn't come through it, so a
+GL game drew full frames while openSU showed black. While embedded, each swap copies the back buffer
+on the GPU into one of two IOSurfaces, shown in a plain layer over the view, as the Metal path
+already moves its layer. Measured 2026-11-24 with the probe: Zuma Deluxe's title screen in the
+hosted layer, 640x480, 99.9% non-black.
 
 Linux-only parts that build but do nothing here (not compiled or never enabled): winex11 and
 winewayland drivers (configured `--without-x --without-wayland`), ALSA/PulseAudio/udev, esync,

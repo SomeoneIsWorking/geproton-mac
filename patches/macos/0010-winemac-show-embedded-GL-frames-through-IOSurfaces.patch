@@ -1,0 +1,326 @@
+From: geproton-mac
+Subject: [PATCH] winemac: show an embedded window's GL frames through IOSurfaces
+
+Embedded in openSU, a window is shown through a CALayerHost of its layer tree. AppKit's GL backing
+layer (_NSOpenGLViewBackingLayer) composites from a private surface that doesn't come through it,
+so a GL game drew full frames while openSU showed black (Zuma Deluxe with 3D acceleration). While
+embedded, each swap now copies the back buffer on the GPU into one of two IOSurfaces, which is shown
+in a plain layer over the view. The frame probe (0009) also saves that IOSurface as
+embed-<pid>-<swap>.ppm, and WINEMAC_EMBED_DEBUG prints the hosted layer tree once the layer is in it,
+with each layer's IOSurface contents.
+---
+--- a/dlls/winemac.drv/Makefile.in	2026-11-24 18:49:44
++++ b/dlls/winemac.drv/Makefile.in	2026-11-24 18:49:44
+@@ -9,6 +9,7 @@
+ 	-framework CoreVideo \
+ 	-framework Foundation \
+ 	-framework IOKit \
++	-framework IOSurface \
+ 	-framework Metal \
+ 	-framework OpenGL \
+ 	-framework QuartzCore \
+--- a/dlls/winemac.drv/cocoa_opengl.h	2026-11-24 18:49:44
++++ b/dlls/winemac.drv/cocoa_opengl.h	2026-11-24 18:49:44
+@@ -28,6 +28,11 @@
+     BOOL needsReattach;
+ 
+     GLint backing_size[2];
++@public
++    /* embedded window: frames copied into IOSurfaces for openSU, see macdrv_embed_present_opengl */
++    void* embed_surface[2];
++    GLuint embed_texture[2], embed_fbo[2];
++    int embed_width, embed_height, embed_index;
+ }
+ 
+ @property BOOL needsUpdate;
+--- a/dlls/winemac.drv/cocoa_opengl.m	2026-11-24 18:49:44
++++ b/dlls/winemac.drv/cocoa_opengl.m	2026-11-24 18:49:44
+@@ -20,6 +20,8 @@
+ 
+ #define GL_SILENCE_DEPRECATION
+ #include <OpenGL/gl.h>
++#include <IOSurface/IOSurface.h>
++#include <dlfcn.h>
+ #import "cocoa_opengl.h"
+ 
+ #include "macdrv_cocoa.h"
+@@ -45,6 +47,9 @@
+ 
+     - (void) dealloc
+     {
++        int i;
++        for (i = 0; i < 2; i++)
++            if (embed_surface[i]) CFRelease(embed_surface[i]);
+         [[self view] release];
+         [latentView release];
+         [super dealloc];
+@@ -343,4 +348,138 @@
+     macdrv_update_opengl_context(c);
+     [context flushBuffer];
+ }
++}
++
++
++/***********************************************************************
++ *              macdrv_embed_present_opengl
++ *
++ * Embedded in openSU, a window is shown through a CALayerHost of its layer
++ * tree, and AppKit's GL backing layer (_NSOpenGLViewBackingLayer) composites
++ * from a private surface that doesn't come through it: the game draws but
++ * openSU shows black.  So each frame the back buffer is copied on the GPU
++ * into one of two IOSurfaces, which is then shown in a plain layer over the
++ * view (macdrv_view_embed_gl_frame).  Called on the swapping thread with the
++ * context current, before the swap; GL state touched is put back.
++ */
++void macdrv_embed_present_opengl(macdrv_opengl_context c, macdrv_view v, int width, int height)
++{
++@autoreleasepool
++{
++    WineOpenGLContext *context = (WineOpenGLContext*)c;
++    static void (*p_gen_framebuffers)(GLsizei, GLuint*);
++    static void (*p_bind_framebuffer)(GLenum, GLuint);
++    static void (*p_framebuffer_texture_2d)(GLenum, GLenum, GLenum, GLuint, GLint);
++    static void (*p_blit_framebuffer)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
++    static dispatch_once_t once;
++    GLint read_fbo = 0, draw_fbo = 0, read_buffer = GL_BACK, texture = 0;
++    GLboolean scissor;
++    int i, index;
++
++    dispatch_once(&once, ^{
++        p_gen_framebuffers = dlsym(RTLD_DEFAULT, "glGenFramebuffers");
++        p_bind_framebuffer = dlsym(RTLD_DEFAULT, "glBindFramebuffer");
++        p_framebuffer_texture_2d = dlsym(RTLD_DEFAULT, "glFramebufferTexture2D");
++        p_blit_framebuffer = dlsym(RTLD_DEFAULT, "glBlitFramebuffer");
++    });
++    if (!v || width <= 0 || height <= 0 || !p_gen_framebuffers || !p_bind_framebuffer ||
++        !p_framebuffer_texture_2d || !p_blit_framebuffer)
++        return;
++
++    glGetIntegerv(0x8CAA /* GL_READ_FRAMEBUFFER_BINDING */, &read_fbo);
++    glGetIntegerv(0x8CA6 /* GL_DRAW_FRAMEBUFFER_BINDING */, &draw_fbo);
++    glGetIntegerv(GL_READ_BUFFER, &read_buffer);
++    glGetIntegerv(0x84F6 /* GL_TEXTURE_BINDING_RECTANGLE */, &texture);
++    scissor = glIsEnabled(GL_SCISSOR_TEST);
++
++    if (context->embed_width != width || context->embed_height != height)
++    {
++        NSDictionary *properties = @{
++            (id)kIOSurfaceWidth: @(width),
++            (id)kIOSurfaceHeight: @(height),
++            (id)kIOSurfaceBytesPerElement: @4,
++            (id)kIOSurfacePixelFormat: @((unsigned int)'BGRA'),
++        };
++
++        for (i = 0; i < 2; i++)
++        {
++            if (context->embed_surface[i]) CFRelease(context->embed_surface[i]);
++            context->embed_surface[i] = IOSurfaceCreate((CFDictionaryRef)properties);
++            if (!context->embed_texture[i]) glGenTextures(1, &context->embed_texture[i]);
++            if (!context->embed_fbo[i]) p_gen_framebuffers(1, &context->embed_fbo[i]);
++            glBindTexture(GL_TEXTURE_RECTANGLE_ARB, context->embed_texture[i]);
++            if (context->embed_surface[i])
++                CGLTexImageIOSurface2D(context.CGLContextObj, GL_TEXTURE_RECTANGLE_ARB, GL_RGBA, width, height,
++                                       GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, context->embed_surface[i], 0);
++            p_bind_framebuffer(0x8CA9 /* GL_DRAW_FRAMEBUFFER */, context->embed_fbo[i]);
++            p_framebuffer_texture_2d(0x8CA9, 0x8CE0 /* GL_COLOR_ATTACHMENT0 */, GL_TEXTURE_RECTANGLE_ARB,
++                                     context->embed_texture[i], 0);
++        }
++        glBindTexture(GL_TEXTURE_RECTANGLE_ARB, texture);
++        context->embed_width = width;
++        context->embed_height = height;
++    }
++
++    index = context->embed_index;
++    if (context->embed_surface[index])
++    {
++        p_bind_framebuffer(0x8CA8 /* GL_READ_FRAMEBUFFER */, 0);
++        glReadBuffer(GL_BACK);
++        p_bind_framebuffer(0x8CA9, context->embed_fbo[index]);
++        glDisable(GL_SCISSOR_TEST);
++        /* GL's rows run bottom up, a layer's contents top down */
++        p_blit_framebuffer(0, 0, width, height, 0, height, width, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
++        glFlush();
++        macdrv_view_embed_gl_frame(v, context->embed_surface[index]);
++        context->embed_index = !index;
++    }
++
++    if (scissor) glEnable(GL_SCISSOR_TEST);
++    p_bind_framebuffer(0x8CA8, read_fbo);
++    p_bind_framebuffer(0x8CA9, draw_fbo);
++    glReadBuffer(read_buffer);
++}
++}
++
++
++/***********************************************************************
++ *              macdrv_embed_dump_opengl
++ *
++ * Frame probe (WINEMAC_FRAME_DUMP) for an embedded window: saves the
++ * IOSurface last handed to the layer openSU shows as a .ppm at path and
++ * summarises it, so the probe covers the frame up to the hosted layer tree.
++ */
++int macdrv_embed_dump_opengl(macdrv_opengl_context c, const char *path, char *summary, int size)
++{
++    WineOpenGLContext *context = (WineOpenGLContext*)c;
++    IOSurfaceRef surface = context->embed_surface[!context->embed_index];
++    unsigned long long lit = 0, sum[3] = {0}, pixels;
++    size_t width, height, stride, x, y;
++    const unsigned char *base, *row;
++    FILE *file;
++
++    if (!surface || !context->embed_width) return 0;
++    glFinish();
++    if (IOSurfaceLock(surface, kIOSurfaceLockReadOnly, NULL)) return 0;
++    width = IOSurfaceGetWidth(surface);
++    height = IOSurfaceGetHeight(surface);
++    stride = IOSurfaceGetBytesPerRow(surface);
++    base = IOSurfaceGetBaseAddress(surface);
++    file = fopen(path, "wb");
++    if (file) fprintf(file, "P6\n%zu %zu\n255\n", width, height);
++    for (y = 0; y < height; y++)
++        for (x = 0, row = base + y * stride; x < width; x++, row += 4)
++        {
++            unsigned char rgb[3] = { row[2], row[1], row[0] };   /* BGRA */
++            sum[0] += rgb[0]; sum[1] += rgb[1]; sum[2] += rgb[2];
++            if (rgb[0] > 8 || rgb[1] > 8 || rgb[2] > 8) lit++;
++            if (file) fwrite(rgb, 1, 3, file);
++        }
++    if (file) fclose(file);
++    IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, NULL);
++    pixels = (unsigned long long)width * height;
++    snprintf(summary, size, "embed layer IOSurface %zux%zu lit %.1f%% mean %llu,%llu,%llu -> %s", width, height,
++             pixels ? 100.0 * lit / pixels : 0.0, pixels ? sum[0] / pixels : 0, pixels ? sum[1] / pixels : 0,
++             pixels ? sum[2] / pixels : 0, file ? path : "(not written)");
++    return 1;
+ }
+--- a/dlls/winemac.drv/cocoa_window.m	2026-11-24 18:49:45
++++ b/dlls/winemac.drv/cocoa_window.m	2026-11-24 18:49:44
+@@ -35,6 +35,7 @@
+ #include <sys/un.h>
+ 
+ #import "cocoa_window.h"
++#include <IOSurface/IOSurface.h>
+ 
+ #include "macdrv_cocoa.h"
+ #import "cocoa_app.h"
+@@ -3994,6 +3995,50 @@
+     return (macdrv_metal_view)metalView;
+ }
+ 
++static char embed_gl_layer_key;
++static void embed_dump_layers(CALayer *layer, int depth);
++
++/***********************************************************************
++ *              macdrv_view_embed_gl_frame
++ *
++ * Any thread.  Shows an IOSurface holding a GL view's newest frame in a layer
++ * over the view, for an embedded window (see macdrv_embed_present_opengl).
++ */
++void macdrv_view_embed_gl_frame(macdrv_view v, void *surface)
++{
++    NSView *view = (NSView*)v;
++
++    CFRetain(surface);
++    dispatch_async(dispatch_get_main_queue(), ^{
++        CALayer *layer = objc_getAssociatedObject(view, &embed_gl_layer_key);
++        BOOL created = FALSE;
++
++        if (!layer && view.layer)
++        {
++            layer = [CALayer layer];
++            layer.contentsGravity = kCAGravityResize;
++            layer.zPosition = 1;
++            [view.layer addSublayer:layer];
++            objc_setAssociatedObject(view, &embed_gl_layer_key, layer, OBJC_ASSOCIATION_RETAIN);
++            created = TRUE;
++        }
++        [CATransaction begin];
++        [CATransaction setDisableActions:YES];
++        layer.frame = view.layer.bounds;
++        layer.contents = (id)surface;
++        [CATransaction commit];
++        if (created && getenv("WINEMAC_EMBED_DEBUG"))
++        {
++            /* the whole tree openSU hosts, from its root, with the new layer in it */
++            CALayer *root = layer;
++            while (root.superlayer) root = root.superlayer;
++            fprintf(stderr, "wine-embed: GL frames now shown in a layer; hosted tree:\n");
++            embed_dump_layers(root, 0);
++        }
++        CFRelease(surface);
++    });
++}
++
+ macdrv_metal_layer macdrv_view_get_metal_layer(macdrv_metal_view v)
+ {
+     WineMetalView* view = (WineMetalView*)v;
+@@ -4741,6 +4786,12 @@
+     {
+         CGSize d = ((CAMetalLayer*)layer).drawableSize;
+         extra = [NSString stringWithFormat:@" drawable %.0fx%.0f", d.width, d.height];
++    }
++    else if (layer.contents && CFGetTypeID((CFTypeRef)layer.contents) == IOSurfaceGetTypeID())
++    {
++        IOSurfaceRef surface = (IOSurfaceRef)layer.contents;
++        extra = [NSString stringWithFormat:@" contents IOSurface %zux%zu", IOSurfaceGetWidth(surface),
++                 IOSurfaceGetHeight(surface)];
+     }
+     fprintf(stderr, "wine-embed: %*s%s frame %.0f,%.0f %.0fx%.0f scale %.1f gravity %s%s\n", depth * 2, "",
+             class_getName([layer class]), layer.frame.origin.x, layer.frame.origin.y, layer.frame.size.width,
+--- a/dlls/winemac.drv/macdrv_cocoa.h	2026-11-24 18:49:45
++++ b/dlls/winemac.drv/macdrv_cocoa.h	2026-11-24 18:49:45
+@@ -217,6 +217,9 @@
+ 
+ /* drawing inside openSU's window (cocoa_window.m) */
+ extern int macdrv_embed_active(void);
++extern void macdrv_view_embed_gl_frame(macdrv_view v, void *surface);
++extern void macdrv_embed_present_opengl(macdrv_opengl_context c, macdrv_view v, int width, int height);
++extern int macdrv_embed_dump_opengl(macdrv_opengl_context c, const char *path, char *summary, int size);
+ extern int macdrv_embed_get_screen(int *width, int *height);
+ extern int macdrv_embed_get_cursor(CGPoint *pos);
+ extern int macdrv_embed_set_cursor(CGPoint pos);
+--- a/dlls/winemac.drv/opengl.c	2026-11-24 18:49:45
++++ b/dlls/winemac.drv/opengl.c	2026-11-24 18:49:45
+@@ -2763,7 +2763,8 @@
+  * is read back, saved
+  * as <folder>/frame-<pid>-<swap>.ppm (frame-<pid>-latest.ppm is kept
+  * current too) and summarised on stderr: its size and how much of it isn't
+- * black.  Runs on the swapping thread with the game's context current, and
++ * black.  Embedded in openSU, the frame handed to the layer openSU shows is
++ * saved and summarised too (embed-<pid>-<swap>.ppm).  Runs on the swapping thread with the game's context current, and
+  * puts back every piece of GL state it touches.
+  */
+ static void frame_dump(struct macdrv_context *context)
+@@ -2856,6 +2857,16 @@
+             swap, context->draw_hwnd, width, height, 100.0 * lit / ((double)width * height),
+             sum[0] / ((unsigned long long)width * height), sum[1] / ((unsigned long long)width * height),
+             sum[2] / ((unsigned long long)width * height), read_fbo, error, file ? path : "(not written)");
++    if (context->draw_view && macdrv_embed_active())
++    {
++        char summary[1200];
++
++        snprintf(path, sizeof(path), "%s/embed-%d-%06u.ppm", folder, getpid(), swap);
++        if (macdrv_embed_dump_opengl(context->context, path, summary, sizeof(summary)))
++            fprintf(stderr, "winemac frame-dump: swap %u %s\n", swap, summary);
++        else
++            fprintf(stderr, "winemac frame-dump: swap %u embedded, but no frame handed to openSU's layer yet\n", swap);
++    }
+     free(pixels);
+ }
+ 
+@@ -2866,6 +2877,15 @@
+     TRACE("%s context %p/%p/%p\n", debugstr_opengl_drawable(base), context, (context ? context->context : NULL),
+           (context ? context->cglcontext : NULL));
+ 
++    if (context && context->draw_view && macdrv_embed_active())
++    {
++        RECT client;
++
++        if (NtUserGetClientRect(context->draw_hwnd, &client, NtUserGetDpiForWindow(context->draw_hwnd)))
++            macdrv_embed_present_opengl(context->context, context->draw_view,
++                                        (client.right - client.left) * (retina_on ? 2 : 1),
++                                        (client.bottom - client.top) * (retina_on ? 2 : 1));
++    }
+     frame_dump(context);
+     macdrv_flush_opengl_context(context->context);
+     return TRUE;
