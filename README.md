@@ -83,6 +83,16 @@ format and an AudioConverter test, which is the same decision the stream setup m
 that actually opens a capture stream touches the microphone. `tests/audio_probe.c` opens the default
 speaker or microphone and times each step.
 
+### DirectDraw games stay black with 3D acceleration (`patches/macos/0008`)
+
+Zuma Deluxe with 3D acceleration on (DirectDraw 7 on wined3d over OpenGL) showed a black window. It
+never swaps: DirectDraw presents by drawing into the swapchain's front buffer, which wined3d does
+into GL_FRONT followed by `glFlush()`. macOS never shows GL_FRONT of a layer-backed GL view, only
+what a swap puts there, and reads it back as black. On macOS the patch draws the front buffer into
+GL_BACK and swaps where other platforms flush. wined3d is a PE dll, so the host is checked at run
+time. Measured 2026-11-24 with the frame probe below: 0 swaps before, full title-screen frames after,
+windowed and fullscreen (fullscreen is scaled to the window by GE's fullscreen hack, so it resizes).
+
 ### Frame probe (`patches/macos/0009`)
 
 An embedded window shows through CALayerHost, so openSU never holds a game's pixels. With
