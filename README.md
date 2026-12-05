@@ -4,33 +4,43 @@ GE-Proton's Wine built for macOS on Apple Silicon: an x86_64 Wine (new WoW64, so
 run without 32-bit host code) running under Rosetta 2, with winemac.drv for windows and input.
 
 Base: GE-Proton11-12 (proton-ge-custom tag), its `wine` submodule (ValveSoftware/wine
-`fda79a58`) and `wine-staging`, patched by GE's own `patches/protonprep-valve-staging.sh`
-section 2, unchanged, then the macOS layer in `patches/macos/`.
+`fda79a58`) and `wine-staging`.
+
+The source is the `geproton-macos` branch of
+[SomeoneIsWorking/wine](https://github.com/SomeoneIsWorking/wine/tree/geproton-macos), pinned by sha
+in `wine.pin`: `fda79a58`, one commit holding the unchanged result of GE's own
+`patches/protonprep-valve-staging.sh` section 2 (`01480fd6`), then the macOS layer, one commit each.
+A change to Wine is a commit on that branch and a new sha in `wine.pin`. The commit ids below name
+them.
 
 ## Build
 
-    scripts/prep-wine.sh     # GE patch set + macOS layer onto src/proton-ge/wine
-    scripts/build-deps.sh    # x86_64 gmp, nettle, gnutls, freetype into build/deps
-    scripts/build-wine.sh    # configure (first run) and make into build/wine
-    scripts/package-runner.sh   # self-contained runner in dist/GE-Proton11-12-macos-x86_64, with DXMT
-    scripts/install-runner.sh   # clone it into openSU's runners folder (no extra disk space)
+    scripts/prep-wine.sh        # fetch the pinned Wine into src/wine and run its generators
+    scripts/build-deps.sh       # x86_64 gmp, nettle, gnutls, freetype into build/deps
+    scripts/build-wine.sh       # configure (first run) and make into build/wine
+    scripts/package-runner.sh   # self-contained runner in dist/GE-Proton11-12-macos-x86_64, with DXMT and licences
+    scripts/install-runner.sh   # clone it into Painted Wall's runners folder (no extra disk space)
 
-Each takes `--help`. Sources go in `src/` and builds in `build/`, both gitignored.
+Each takes `--help`. Sources go in `src/` and builds in `build/`, both gitignored; `BUILD_ROOT`
+moves them and `dist/` elsewhere.
 
-Source checkout (shallow, about 0.9 GB):
+A release is built on a throwaway volume, so that no home folder is compiled into it (source paths
+are mapped with `-ffile-prefix-map`; the libraries' configured paths are the volume's), and is
+packed by a script that refuses a tarball naming this user or a path under `/Users/`:
 
-    git clone --depth 1 --branch GE-Proton11-12 https://github.com/GloriousEggroll/proton-ge-custom src/proton-ge
-    cd src/proton-ge && git submodule update --init --depth 1 wine wine-staging
-    git -C wine fetch --depth 2 origin e813ca5771658b00875924ab88d525322e50d39f   # GE's script reverts it
+    scripts/build-volume.sh create
+    export BUILD_ROOT=/Volumes/geproton
+    scripts/build-deps.sh && scripts/prep-wine.sh && scripts/build-wine.sh && scripts/package-runner.sh
+    scripts/archive-runner.sh
+    scripts/build-volume.sh remove   # after the release is uploaded
 
 Needs from Homebrew: `llvm` and `lld` (PE compiler and `llvm-dlltool`; no MinGW), `bison`,
-`flex`, `gpatch`. BSD `patch` mis-applies GE's patches (the Wayland series breaks with
-`Oops.rej`), so the prep script puts GNU patch first on PATH.
+`flex`, `autoconf`.
 
 ## What doesn't build on macOS, and what was done
 
 All of GE-Proton11-12's Wine patches apply. These spots fail to compile on macOS and are guarded
-in `patches/macos/0001-build-guard-Linux-only-code-for-macOS.patch`:
+in Wine commit `a697408a`:
 
 | Where | Why it fails | macOS behaviour |
 |---|---|---|
@@ -44,7 +54,7 @@ in `patches/macos/0001-build-guard-Linux-only-code-for-macOS.patch`:
 | `amd_ags_x64/unixlib.c` | libdrm / amdgpu | without `xf86drm.h`: reports no AMD devices |
 | `ntdll/unix/system.c` `fill_cpu_override` | calls sysfs helpers that only exist under `#ifdef linux` | stubs: no performance-core hints for `WINE_CPU_TOPOLOGY` |
 
-### Rosetta 2: 32-bit/64-bit mode switches (`patches/macos/0002`)
+### Rosetta 2: 32-bit/64-bit mode switches (Wine commit `560052ff`)
 
 New WoW64 switches a 32-bit thread into 64-bit code for every system call and Unix call
 (`wow64cpu` `syscall_32to64`, `unix_call_32to64`), and back, with far jumps (`ljmp`). Under Rosetta
@@ -60,9 +70,9 @@ Measured with `scripts/fumarole-runs.sh` (Snakebird title menu): before, 0 of 4 
 it (and 0 of 1 on upstream 11.0); after, 5 of 5 from the build tree and 3 of 3 from the packaged
 runner, about 15 s each. (Correction, same day: those runs had Wine's audio switched off in that
 prefix, `HKCU\Software\Wine\Drivers` `Audio=""`, left over from ruling audio out. With audio on,
-the game also needed `patches/macos/0004`; see below.)
+the game also needed Wine commit `833b0381`; see below.)
 
-### DXMT needs a window hook from winemac.drv (`patches/macos/0003`)
+### DXMT needs a window hook from winemac.drv (Wine commit `1b6a6d4b`)
 
 DXMT's `winemetal.so` finds the macOS driver's Metal helpers through `dlsym(RTLD_DEFAULT,
 "macdrv_functions")`. Wine builds its Unix libraries with hidden symbols, so the lookup failed
@@ -72,18 +82,18 @@ has a client view once a GL or Vulkan surface exists. The patch exports the tabl
 `get_win_data` that returns Wine 8's layout and creates the client view the way winemac's own Vulkan
 path does.
 
-### Start-up hang in the microphone check (`patches/macos/0004`)
+### Start-up hang in the microphone check (Wine commit `833b0381`)
 
 At start-up winmm asks every audio endpoint whether it supports a format, and winecoreaudio answered
 that for the microphone by building an input AudioUnit. On this Mac (macOS 26, built-in microphone)
 attaching the device to an input unit blocks forever in coreaudiod, and a plain native program doing
 the same blocks too, so a game that never records hung before its first frame. That was Snakebird
-under openSU on a fresh prefix. The patch answers the capture format question from the requested
+under Painted Wall on a fresh prefix. The patch answers the capture format question from the requested
 format and an AudioConverter test, which is the same decision the stream setup makes, so only a game
 that actually opens a capture stream touches the microphone. `tests/audio_probe.c` opens the default
 speaker or microphone and times each step.
 
-### DirectDraw games stay black with 3D acceleration (`patches/macos/0008`)
+### DirectDraw games stay black with 3D acceleration (Wine commit `e6431b52`)
 
 Zuma Deluxe with 3D acceleration on (DirectDraw 7 on wined3d over OpenGL) showed a black window. It
 never swaps: DirectDraw presents by drawing into the swapchain's front buffer, which wined3d does
@@ -93,23 +103,23 @@ GL_BACK and swaps where other platforms flush. wined3d is a PE dll, so the host 
 time. Measured 2026-11-24 with the frame probe below: 0 swaps before, full title-screen frames after,
 windowed and fullscreen (fullscreen is scaled to the window by GE's fullscreen hack, so it resizes).
 
-### Frame probe (`patches/macos/0009`)
+### Frame probe (Wine commit `3a0a6edf`)
 
-An embedded window shows through CALayerHost, so openSU never holds a game's pixels. With
+An embedded window shows through CALayerHost, so Painted Wall never holds a game's pixels. With
 `WINEMAC_FRAME_DUMP=<folder>` winemac reads back the frame at each GL swap (every
 `WINEMAC_FRAME_DUMP_EVERY` swaps, default 60, and the first), saves it as
 `<folder>/frame-<pid>-<swap>.ppm` (`frame-<pid>-latest.ppm` links the newest; `sips -s format png`
 converts it) and prints a `winemac frame-dump:` line on stderr with the size, the share of non-black
-pixels and the mean colour. No such line at all means the game never swaps. Embedded in openSU it
-also saves the IOSurface handed to the layer openSU shows (`embed-<pid>-<swap>.ppm`, see 0010), and
+pixels and the mean colour. No such line at all means the game never swaps. Embedded in Painted Wall it
+also saves the IOSurface handed to the layer Painted Wall shows (`embed-<pid>-<swap>.ppm`, see 0010), and
 `WINEMAC_EMBED_DEBUG=1` prints the hosted layer tree, with each layer's IOSurface contents, once
-that layer is in it. The game's output goes to openSU's game log (`$TMPDIR/openSU/games/`).
+that layer is in it. The game's output goes to Painted Wall's game log (`$TMPDIR/Painted Wall/games/`).
 
-### GL games are black inside openSU (`patches/macos/0010`)
+### GL games are black inside Painted Wall (Wine commit `4939fcb5`)
 
-openSU shows a Wine window through a CALayerHost of its layer tree. AppKit's GL backing layer
+Painted Wall shows a Wine window through a CALayerHost of its layer tree. AppKit's GL backing layer
 (`_NSOpenGLViewBackingLayer`) composites from a private surface that doesn't come through it, so a
-GL game drew full frames while openSU showed black. While embedded, each swap copies the back buffer
+GL game drew full frames while Painted Wall showed black. While embedded, each swap copies the back buffer
 on the GPU into one of two IOSurfaces, shown in a plain layer over the view, as the Metal path
 already moves its layer. Measured 2026-11-24 with the probe: Zuma Deluxe's title screen in the
 hosted layer, 640x480, 99.9% non-black.
@@ -135,23 +145,23 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   `tests/d3d9_device.c`. The `GL_INVALID_ENUM` lines are sticky errors from Apple's GL, and the
   failing GLSL 3.30 gamma shader belongs to GE's fullscreen hack in `opengl32`, which compiles it
   in a legacy context; it doesn't affect rendering.)
-- 2026-11-19: fixed by `patches/macos/0002` (see above). Snakebird reaches its title menu through
+- 2026-11-19: fixed by Wine commit `560052ff` (see above). Snakebird reaches its title menu through
   `fumarole launch 357300 --wine dist/GE-Proton11-12-macos-x86_64/bin/wine`; the in-game
   steamclient signs on to Steam over TLS (Schannel on the bundled gnutls).
 
 - 2026-11-19: DXMT in the runner. `tests/d3d11_device.c` gets feature level 11_0 on Metal ("Apple
   M2", vendor 106b) and presents 30 frames, 32-bit and 64-bit; on wined3d it was feature level 9_3.
   The D3D9 test still passes on wined3d, and Snakebird reached its menu 2 of 2 times (24 s, 15 s).
-  Installed for openSU at `~/Library/Application Support/openSU/wine/runners/GE-Proton11-12-macos-x86_64`.
+  Installed for Painted Wall at `~/Library/Application Support/Painted Wall/wine/runners/GE-Proton11-12-macos-x86_64`.
 
 - 2026-11-19: Snakebird with audio on reaches its menu through fumarole 2 of 2 (29 s, 16 s) and, on a
-  fresh prefix with plain `bin/wine` and no Steam (openSU's launch), after 20 s. It hung there before
+  fresh prefix with plain `bin/wine` and no Steam (Painted Wall's launch), after 20 s. It hung there before
   patch 0004.
 
 - 2026-11-19: Vulkan in the runner: `tests/vulkan_info.c` creates a 1.3 instance and sees "Apple M2,
   Vulkan 1.3" through winevulkan and MoltenVK, 32-bit and 64-bit.
 
-- 2026-11-20: games inside openSU's window (openSU `docs/plans/mac-wine-embed.md`, step a). A game
+- 2026-11-20: games inside Painted Wall's window (Painted Wall `docs/plans/mac-wine-embed.md`, step a). A game
   window's picture shown in another process through a CALayerHost, checked by the hosted colours
   changing (`tests/embed/`):
   - OpenGL (Gravity Circuit, and a native stand-in drawing like winemac): live with the window's own
@@ -163,22 +173,22 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
     not shown (it counts the transparent window), so A has no timing.
   - Picked A: it works for every kind of window content (OpenGL, Metal, GDI-drawn launchers).
 
-- 2026-11-20: step b, the socket (`patches/macos/0005`, contract in the plan above), proven with
-  `tests/embed/client.py` standing in for openSU:
-  - `tests/embed_input.c`: the screen is openSU's 1280x720 from the program's first look; focus,
+- 2026-11-20: step b, the socket (Wine commit `0fb5b155`, contract in the plan above), proven with
+  `tests/embed/client.py` standing in for Painted Wall:
+  - `tests/embed_input.c`: the screen is Painted Wall's 1280x720 from the program's first look; focus,
     keys (a, b with their chars), a click at (50,60) landing at (50,60), the wheel, and a screen
     change to 1600x900 arriving as WM_DISPLAYCHANGE, after which a click at (10,10) lands at (10,10).
   - Vampire Survivors (`fumarole launch 1794680 -- -force-d3d11`, Player.log "[quote removed]"
 ): shown live in the host, a click through the socket gets past its warning screen, and
     after the screen change the game redraws at 1600x900. That needed two fixes outside the socket:
-    `0006` (win32u kept the old size as an emulated mode and scaled everything) and `0003` keeping
+    `686b3b1c` (win32u kept the old size as an emulated mode and scaled everything) and `1b6a6d4b` keeping
     DXMT's view sized with its window (a DXMT game drew at its old size after any window resize).
   - Wine's explorer.exe also connects (it makes the first display query in a prefix), so a `hello`
     without windows is normal; a game is up once a `window` message arrives.
-  - Gravity Circuit embedded through openSU sat at window level 21 (Wine raises fullscreen windows),
-    above openSU and every app. Embedded windows are now held at level 0, let clicks through and
-    never become key; measured at layer 0, alpha 0, hosted live, openSU still the front app.
-    `WINEMAC_EMBED_TEST=hello-only` says hello and nothing else, for openSU's fallback.
+  - Gravity Circuit embedded through Painted Wall sat at window level 21 (Wine raises fullscreen windows),
+    above Painted Wall and every app. Embedded windows are now held at level 0, let clicks through and
+    never become key; measured at layer 0, alpha 0, hosted live, Painted Wall still the front app.
+    `WINEMAC_EMBED_TEST=hello-only` says hello and nothing else, for Painted Wall's fallback.
 
 ## Prior art used
 
@@ -186,7 +196,7 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   (Gcenx/macOS_Wine_builds#172, WineHQ 60494). No CrossOver code is copied.
 - Whisky (Isaac Marovitz, GPL-3.0): looked at as a reference only; nothing taken yet.
 
-## Runner layout (for openSU and fumarole)
+## Runner layout (for Painted Wall and fumarole)
 
 `dist/GE-Proton11-12-macos-x86_64/`, about 490 MB:
 
@@ -217,13 +227,20 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
-`GE-Proton11-12-macos-1` is the whole runner as installed on the Mac on 2026-11-24 (Wine with
-`patches/macos/` as of 9ee8dd9, DXMT 0df86108), with `GE-Proton11-12-macos-x86_64.tar.gz` and its
-`.sha512sum`; tarball sha256 `b00f93f36b1b038771c12bb36177c554e9426be716b8f0966485eb4fdecedb83`. The
-tag sits on `main` at the time of publishing, not on 9ee8dd9. Packed from the installed folder with
-`tar` and no macOS metadata; the unpacked copy matched it file for file and booted a fresh prefix.
-It still reads `OPENSU_EMBED_SOCKET`, where Painted Wall now sets `PAINTEDWALL_EMBED_SOCKET`, and
-its host dylibs and many PE modules carry this build machine's paths.
+- `GE-Proton11-12-macos-2`: Wine from `SomeoneIsWorking/wine` `474d1f2f` (the `geproton-macos` branch
+  with `PAINTEDWALL_EMBED_SOCKET`), DXMT 0df86108, licences and sources in `share/licenses/`
+  (`SOURCES.md`). Built on the build volume: no file names this user or a home folder (the only
+  `/Users/` paths are DXMT's CI build's, `/Users/runner/work/geproton-mac/`), libraries name each other
+  with `@loader_path`. Measured 2026-12-05 from the unpacked tarball: `cmd /c ver` on a fresh prefix,
+  and The Big Catch: Tacklebox through fumarole in Painted Wall 0.6.0-911-g09aa26b8 with embedding on
+  (`[embed] hello from The Big Catch Tacklebox.exe`, DXMT feature level 11_1, 4829 frames in 40.2 s).
+- `GE-Proton11-12-macos-1`: the runner as installed on 2026-11-24, packed as it was; it reads the old
+  `OPENSU_EMBED_SOCKET` and carries this build machine's paths.
+
+Xcode 27's SDK (macOS 27) has functions macOS 26 lacks; a build against it imported them weakly and
+`wine` crashed at start (`pipe2`, `strchrnul`). `build-wine.sh` turns `pipe2` off in configure, Wine
+commit `474d1f2f` drops `strchrnul`, and `scripts/check-weak-imports.sh` fails a build that imports any
+other such function.
 
 ## Tests
 

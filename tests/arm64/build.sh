@@ -5,7 +5,7 @@
 set -eu
 case "${1:-}" in -h|--help) sed -n 2,4p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 T=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$T/../.." && pwd)
-B=$ROOT/build/wine-arm64; S=$ROOT/src/proton-ge/wine; LLVM=/opt/homebrew/opt/llvm/bin
+B=$ROOT/build/wine-arm64; S=$ROOT/src/wine; LLVM=/opt/homebrew/opt/llvm/bin
 DEFS=$(sed -n 's/^SHARED="\(.*\)"$/\1/p' "$ROOT/scripts/build-wine-arm64.sh")
 export PATH=$LLVM:/opt/homebrew/opt/lld/bin:$PATH
 mkdir -p "$T/build"
