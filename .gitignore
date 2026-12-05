@@ -3,5 +3,5 @@ dist/
 src/
 tests/build/
 tests/arm64/build/
-fna/relink/obj/
-fna/relink/bin/
+fna/launch/obj/
+fna/launch/bin/

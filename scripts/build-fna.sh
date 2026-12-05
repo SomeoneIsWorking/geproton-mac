@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build FNA (fna.pin) for 32-bit Windows XNA games: FNA.dll (net4.0) and its native libraries as
 # i686 Windows DLLs (SDL3, FNA3D with its Direct3D 11 driver, FAudio, Theorafile) with MinGW-w64,
-# FNA.NetStub, and fna-relink (fna/relink), into $BUILD_ROOT/dist/fna/. Needs Homebrew's mingw-w64 and cmake, the .NET SDK and Mono.
+# FNA.NetStub, and fna-launch (fna/launch), into $BUILD_ROOT/dist/fna/. Needs Homebrew's mingw-w64 and cmake, the .NET SDK and Mono.
 # Usage: scripts/build-fna.sh
 set -eu
 case "${1:-}" in -h|--help) sed -n 2,5p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
@@ -59,10 +59,13 @@ cp "$B/fna-out/FNA.dll" "$OUT/"
 msbuild "$S/netstub/FNA.NetStub.csproj" -nologo -v:m -p:Configuration=Release -p:Platform=x86 \
   -p:PathMap="$BUILD_ROOT=/geproton-mac" -p:Deterministic=true >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
 cp "$S/netstub/bin/Release/FNA.NetStub.dll" "$OUT/"
+# fna-launch: runs an XNA game on FNA from its unmodified files (fna/launch/fna-launch.cpp).
 rm -rf "$OUT/relink"
-dotnet build "$ROOT/fna/relink/relink.csproj" -c Release -o "$OUT/relink" -p:PathMap="$ROOT=/geproton-mac" \
-  -p:DebugType=none -p:EnableSourceLink=false \
-  >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
+dotnet build "$ROOT/fna/launch/FnaLaunch.csproj" -c Release -o "$B/launch" -p:PathMap="$ROOT=/geproton-mac" \
+  -p:DebugType=none -p:EnableSourceLink=false >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
+cp "$B/launch/FnaLaunch.dll" "$B/launch/Mono.Cecil.dll" "$ROOT/fna/launch/fna-launch.exe.config" "$OUT/"
+i686-w64-mingw32-g++ -O2 $CPU $PREFIX_MAP -municode -static -s -o "$OUT/fna-launch.exe" \
+  "$ROOT/fna/launch/fna-launch.cpp" -lshlwapi -lole32 -luuid >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
 { echo "FNA $(git -C "$S/fna" rev-parse HEAD)"; echo "SDL $(git -C "$S/sdl3" rev-parse HEAD)"
   echo "FNA.NetStub $(git -C "$S/netstub" rev-parse HEAD)"
   git -C "$S/fna" submodule status --recursive | awk '{print $2, $1}'; } > "$OUT/SOURCE"
