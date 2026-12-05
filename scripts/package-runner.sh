@@ -41,6 +41,8 @@ cat > "$D/bin/wine" <<'WRAP'
 # Wine's host libraries (gnutls, freetype) live beside the runner; dlopen finds them through the fallback path.
 here=$(cd "$(dirname "$0")" && pwd)
 export DYLD_FALLBACK_LIBRARY_PATH="$here/../lib${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}:/usr/local/lib:/usr/lib"
+# bin/wineboot, bin/winecfg and the other tool links point here; Wine runs a tool given as its first argument.
+name=$(basename "$0"); [ "$name" = wine ] || set -- "$name" "$@"
 exec "$here/wine.real" "$@"
 WRAP
 chmod +x "$D/bin/wine"
