@@ -201,6 +201,20 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
   older through wined3d over OpenGL. Vulkan 1.3 through MoltenVK 1.4.2 (`lib/libMoltenVK.dylib`,
   license in `share/licenses/`) for games that use Vulkan directly. No DXVK (see Graphics plan).
 
+### DXMT's logs
+
+DXMT writes its lines to Wine's own debug output, so they land in the launcher's game log with no
+variable set (Painted Wall: `$TMPDIR/Painted Wall/games/paintedwall-<pid>-game-<n>.log`).
+`DXMT_LOG_LEVEL` is `trace`, `debug`, `info` (the default), `warn`, `error` or `none`.
+`DXMT_LOG_PATH=<folder>` adds `<exe>_d3d11.log` and `<exe>_dxgi.log` there, but DXMT never flushes
+them (`src/util/log/log.cpp` at the pinned commit), so a game ended by Close game leaves them empty.
+Read the game log instead.
+
+Measured 2026-12-05 on The Big Catch: Tacklebox through Painted Wall 0.6.0-751: the game log has
+`info:  Using feature level D3D_FEATURE_LEVEL_11_1` with and without `DXMT_LOG_PATH`, both files
+stayed at 0 bytes through Close game and quit, and `MTL_HUD_ENABLED=1 MTL_HUD_LOG_ENABLED=1` counted
+frames 50 to 666 in 5.15 s (about 120 fps).
+
 ## Tests
 
 `tests/build-tests.sh` builds each `tests/*.c` as a 32-bit and a 64-bit .exe (clang-cl, xwin SDK).
