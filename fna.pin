@@ -7,7 +7,3 @@
 fna: https://github.com/SomeoneIsWorking/FNA.git 6ad3ae5f943c4822b6514fea454ff87b37afec2e
 sdl3: https://github.com/SomeoneIsWorking/SDL.git 816eded6e7006bcbafe30c7b5e31d8032b535031
 netstub: https://github.com/FNA-XNA/FNA.NetStub.git 8ccb6c8f0fd34e4369e366d1153e5247f9e72fe7
-# Host tool: Xiph's Theora encoder (encoder_example), for an XNA game's WMV videos FNA can't play.
-ogg: https://github.com/xiph/ogg.git v1.3.6
-vorbis: https://github.com/xiph/vorbis.git v1.3.7
-theora: https://github.com/xiph/theora.git v1.2.0
