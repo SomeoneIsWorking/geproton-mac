@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <shlwapi.h>
 #include <winternl.h>
+#include <io.h>
 #include <stdio.h>
 #include <wchar.h>
 #include <string>
@@ -290,12 +291,12 @@ int wmain(int argc, wchar_t **argv) {
     debug = GetEnvironmentVariableW(L"FNA_LAUNCH_DEBUG", nullptr, 0) > 0;
     wchar_t log_path[MAX_PATH];
     if (GetEnvironmentVariableW(L"FNA_LAUNCH_LOG", log_path, MAX_PATH)) {
-        HANDLE log = CreateFileW(log_path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
-                                 0, nullptr);
-        if (log != INVALID_HANDLE_VALUE) {
-            SetStdHandle(STD_ERROR_HANDLE, log);
+        // One handle, the CRT's stderr, behind stdout and stderr: an append-only handle of our own lost
+        // the game's Console.Out lines.
+        if (_wfreopen(log_path, L"a", stderr)) {
+            HANDLE log = (HANDLE)_get_osfhandle(_fileno(stderr));
             SetStdHandle(STD_OUTPUT_HANDLE, log);
-            _wfreopen(log_path, L"a", stderr);
+            SetStdHandle(STD_ERROR_HANDLE, log);
         }
     }
     wchar_t game[MAX_PATH], game_dir[MAX_PATH];
