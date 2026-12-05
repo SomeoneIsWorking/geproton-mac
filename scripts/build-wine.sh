@@ -18,9 +18,10 @@ export PKG_CONFIG_LIBDIR=$DEPS/lib/pkgconfig PKG_CONFIG_PATH=
 export MACOSX_DEPLOYMENT_TARGET=11.0
 if [ "${1:-}" = configure ] || [ ! -f Makefile ]; then
   # pipe2 is in Xcode 27's macOS 27 SDK but not in macOS 26: configure links against the SDK, so it found
-  # it, and the weak import was null at run time (wine crashed in init_thread_pipe).
-  ac_cv_func_pipe2=no \
-  arch -x86_64 "$SRC/configure" --enable-archs=i386,x86_64 --disable-tests \
+  # it, and the weak import was null at run time (wine crashed in init_thread_pipe). It's passed as an
+  # argument, not set in the environment, so config.status keeps it when make reruns configure after
+  # prep-wine.sh checks out a new pin.
+  arch -x86_64 "$SRC/configure" ac_cv_func_pipe2=no --enable-archs=i386,x86_64 --disable-tests \
     --without-x --without-wayland --without-oss --without-alsa --without-pulse --without-udev \
     --without-gstreamer --without-ffmpeg --without-sdl --without-capi --without-v4l2 --without-pcap \
     --with-freetype --with-gnutls --with-coreaudio --with-vulkan --disable-loader64 --disable-winedmo --disable-wineopenxr \
