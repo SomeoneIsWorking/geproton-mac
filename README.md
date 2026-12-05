@@ -235,6 +235,13 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-4`: Wine `c3d20419` with `winedmo` on an LGPL FFmpeg 8.0.1, so Media Foundation
+  decodes WMV; DXMT 0df86108; FNA from the user's fork `6ad3ae5` (XNA's non-public
+  `GraphicsAdapter.IsProfileSupported` overload, `.wmv` through Media Foundation) with `fna/fna-launch.exe`,
+  which runs an XNA game on FNA without changing its files. Built on the build volume at geproton-mac
+  `99a2751`. Measured 2026-12-05 on this Mac: Dust: An Elysian Tail through fumarole `ca73ace` from its
+  unmodified Steam files played its splash to the end (357 frames in 15.0 s) and went on.
+  sha256 `efb3853b07bf81c5b5780f4e43abd7552cc75b8a85dc794cdb41853c79033abe`.
 - `GE-Proton11-12-macos-3`: Wine from `SomeoneIsWorking/wine` `c3d20419` (Cmd+Q quits; a window
   with a Metal view closes without hanging; wineboot survives a Mac with no hostname set), DXMT
   0df86108, and FNA in `fna/` (`scripts/add-fna.sh`). Built on the build volume at geproton-mac
