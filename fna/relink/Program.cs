@@ -9,7 +9,9 @@
 //   Prints one line per file with the references it moved, and every XNA type neither FNA assembly
 //   defines; any such type makes the exit status 1, since the game would fail to load it.
 //   Known fixes for code that only works against Microsoft's XNA (Fixes below) are applied by method
-//   name, each printed when it is.
+//   name, each printed when it is; a fix whose method is missing also makes the status 1. An assembly
+//   with no XNA reference is copied unchanged, and a file that isn't .NET is skipped (nothing written),
+//   so every .exe and .dll of an install can be named. Status 2 is a usage error.
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -51,8 +53,19 @@ int status = 0;
 foreach (string file in args[3..])
 {
     string source = Path.Combine(inDir, file), dest = Path.Combine(outDir, file);
-    using var assembly = AssemblyDefinition.ReadAssembly(source,
-        new ReaderParameters { AssemblyResolver = resolver, InMemory = true });
+    AssemblyDefinition assembly;
+    try
+    {
+        assembly = AssemblyDefinition.ReadAssembly(source,
+            new ReaderParameters { AssemblyResolver = resolver, InMemory = true });
+    }
+    catch (BadImageFormatException)
+    {
+        // A native DLL beside the game: nothing to relink, and nothing written for it.
+        Console.WriteLine($"{file}: not a .NET assembly, skipped");
+        continue;
+    }
+    using var _ = assembly;
     var moved = new SortedSet<string>();
     var missing = new SortedSet<string>();
     foreach (ModuleDefinition module in assembly.Modules)

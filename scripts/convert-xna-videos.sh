@@ -2,13 +2,17 @@
 # Give an XNA game's WMV videos the Ogg Theora copies FNA plays: <name>.ogv beside each <name>.wmv
 # under <content-dir> (FNA's video reader looks for that name), or only the files named. A copy
 # already there is kept. ffmpeg decodes the picture into a named pipe, so no raw video lands on disk;
-# dist/fna/host/theora-encode (scripts/build-theora-encoder.sh) encodes. Needs ffmpeg.
+# theora-encode (scripts/build-theora-encoder.sh) encodes. Needs ffmpeg. Exits 1 on the first failure.
 # Usage: scripts/convert-xna-videos.sh <content-dir> [file.wmv...]
 set -eu
 case "${1:-}" in -h|--help|"") sed -n 2,7p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
-. "$(dirname "$0")/env.sh"
-ENC=$BUILD_ROOT/dist/fna/host/theora-encode
-[ -x "$ENC" ] || { echo "no $ENC; run scripts/build-theora-encoder.sh" >&2; exit 1; }
+# In a runner (fna/tools/) the encoder sits beside this script; in the repo it's in dist/fna/host/.
+here=$(cd "$(dirname "$0")" && pwd)
+if [ -x "$here/theora-encode" ]; then ENC=$here/theora-encode
+else
+  . "$here/env.sh"; ENC=$BUILD_ROOT/dist/fna/host/theora-encode
+  [ -x "$ENC" ] || { echo "no $ENC; run scripts/build-theora-encoder.sh" >&2; exit 1; }
+fi
 dir=$1; shift
 if [ $# -eq 0 ]; then
   files=(); while IFS= read -r f; do files+=("$f"); done < <(find "$dir" -iname '*.wmv' | sort)
