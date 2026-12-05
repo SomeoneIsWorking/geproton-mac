@@ -1,0 +1,10 @@
+# FNA for Windows XNA games under the runner: FNA.dll replaces Microsoft's XNA, FNA3D draws through
+# Direct3D 11 (DXMT). FNA's submodules (FNA3D with MojoShader, FAudio, Theorafile, SDL3-CS, ...) are
+# the commits FNA's own commit records. Upstream as pinned; a change is a commit in a fork, pinned here.
+fna: https://github.com/FNA-XNA/FNA.git ee5f78df57d5f76fe48991ad99bff92b9eac2c91
+sdl3: https://github.com/libsdl-org/SDL.git 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+netstub: https://github.com/FNA-XNA/FNA.NetStub.git 8ccb6c8f0fd34e4369e366d1153e5247f9e72fe7
+# Host tool: Xiph's Theora encoder (encoder_example), for an XNA game's WMV videos FNA can't play.
+ogg: https://github.com/xiph/ogg.git v1.3.6
+vorbis: https://github.com/xiph/vorbis.git v1.3.7
+theora: https://github.com/xiph/theora.git v1.2.0
