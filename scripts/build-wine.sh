@@ -23,8 +23,8 @@ if [ "${1:-}" = configure ] || [ ! -f Makefile ]; then
   # prep-wine.sh checks out a new pin.
   arch -x86_64 "$SRC/configure" ac_cv_func_pipe2=no --enable-archs=i386,x86_64 --disable-tests \
     --without-x --without-wayland --without-oss --without-alsa --without-pulse --without-udev \
-    --without-gstreamer --without-ffmpeg --without-sdl --without-capi --without-v4l2 --without-pcap \
-    --with-freetype --with-gnutls --with-coreaudio --with-vulkan --disable-loader64 --disable-winedmo --disable-wineopenxr \
+    --without-gstreamer --with-ffmpeg --without-sdl --without-capi --without-v4l2 --without-pcap \
+    --with-freetype --with-gnutls --with-coreaudio --with-vulkan --disable-loader64 --disable-wineopenxr \
     CC="clang -arch x86_64" CPPFLAGS="-I$DEPS/include" LDFLAGS="-L$DEPS/lib -Wl,-rpath,@loader_path/../../deps" \
     x86_64_CC=$LLVM/clang i386_CC=$LLVM/clang CFLAGS="$OPT $PREFIX_MAP" CROSSCFLAGS="$OPT $PREFIX_MAP" > configure.log 2>&1 || { tail -20 configure.log; exit 1; }
   grep -A40 '^configure: Finished' configure.log | head -40 || true
