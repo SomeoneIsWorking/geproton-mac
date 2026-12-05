@@ -18,7 +18,7 @@ on:
         description: DXMT repository to build
         default: 3Shain/dxmt
       dxmt_ref:
-        description: Commit, branch or tag to build
+        description: Full 40-character commit, branch or tag to build (actions/checkout cannot fetch a short commit)
         default: 0df86108348bab2aaa5c4610a5eb63a9de9047ac
       d3d9:
         description: Also build the d3d9 front end (-Denable_d3d9=true)
