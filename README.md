@@ -227,6 +227,14 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-3`: Wine from `SomeoneIsWorking/wine` `c3d20419` (Cmd+Q quits; a window
+  with a Metal view closes without hanging; wineboot survives a Mac with no hostname set), DXMT
+  0df86108, and FNA in `fna/` (`scripts/add-fna.sh`). Built on the build volume at geproton-mac
+  `66f6d11`. Measured 2026-12-05 on this Mac: The Big Catch: Tacklebox through Painted Wall 6b679344
+  launched and closed, both by Painted Wall's close and by WM_CLOSE (every process gone within 3 s),
+  on the build before the wineboot fix; Dust: An Elysian Tail through fumarole's FNA overlay on this
+  build reached `FNA3D Driver: D3D11` and stops at its WMV splash (FNA plays only .ogv).
+  sha256 `44010346d7596df50f45303246b59500545c5ce310e6bcba45aaac94dde2bffd`.
 - `GE-Proton11-12-macos-2`: Wine from `SomeoneIsWorking/wine` `474d1f2f` (the `geproton-macos` branch
   with `PAINTEDWALL_EMBED_SOCKET`), DXMT 0df86108, licences and sources in `share/licenses/`
   (`SOURCES.md`). Built on the build volume: no file names this user or a home folder (the only
