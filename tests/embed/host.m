@@ -1,5 +1,5 @@
 // Copied from the macos session's stand-in host (2026-11-20); prints its window number too.
-// A stand-in for openSU: shows another process's CAContext in its own window through a
+// A stand-in for Painted Wall: shows another process's CAContext in its own window through a
 // CALayerHost (no copy, no Screen Recording permission). Prints its own CPU once a second.
 //   host <contextId> [seconds]   (HOST_FIT=WxH scales a WxH window to fit, letterboxed)
 #import <AppKit/AppKit.h>

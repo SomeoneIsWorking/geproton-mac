@@ -5,12 +5,12 @@
 # Usage: scripts/build-wine-arm64.sh [configure]   (logs: build/wine-arm64/configure.log, make.log)
 set -eu
 case "${1:-}" in -h|--help) sed -n 2,4p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SRC=$ROOT/src/proton-ge/wine
+. "$(dirname "$0")/env.sh"
+SRC=$BUILD_ROOT/src/wine
 LLVM=/opt/homebrew/opt/llvm/bin
 export PATH=/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/flex/bin:/opt/homebrew/opt/lld/bin:$PATH:$LLVM
 SHARED="-DWINE_USER_SHARED_DATA=0x7f007ffe0000 -DWINE_TEB_TSD_SLOT=500"
-mkdir -p "$ROOT/build/wine-arm64" && cd "$ROOT/build/wine-arm64"
+mkdir -p "$BUILD_ROOT/build/wine-arm64" && cd "$BUILD_ROOT/build/wine-arm64"
 if [ "${1:-}" = configure ] || [ ! -f Makefile ]; then
   "$SRC/configure" --enable-archs=aarch64 --disable-tests \
     --without-x --without-wayland --without-oss --without-alsa --without-pulse --without-udev \
@@ -20,4 +20,4 @@ if [ "${1:-}" = configure ] || [ ! -f Makefile ]; then
     || { tail -20 configure.log; exit 1; }
 fi
 make -j8 > make.log 2>&1 || { grep -E "error:|\*\*\*" make.log | head -20; exit 1; }
-echo "build ok: $ROOT/build/wine-arm64/wine"
+echo "build ok: $BUILD_ROOT/build/wine-arm64/wine"

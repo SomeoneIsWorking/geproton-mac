@@ -4,13 +4,13 @@
 # MoltenVK (Vulkan on Metal; Khronos' prebuilt release, x86_64 slice).
 case "${1:-}" in -h|--help) sed -n "2,4p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
 set -eu
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-PREFIX=$ROOT/build/deps
-SRC=$ROOT/build/deps-src
+. "$(dirname "$0")/env.sh"
+PREFIX=$BUILD_ROOT/build/deps
+SRC=$BUILD_ROOT/build/deps-src
 mkdir -p "$PREFIX" "$SRC"
 export MACOSX_DEPLOYMENT_TARGET=11.0
 export CC="clang -arch x86_64" CXX="clang++ -arch x86_64"
-export CFLAGS="-O2" CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib -Wl,-headerpad_max_install_names"
+export CFLAGS="-O2 $PREFIX_MAP" CPPFLAGS="-I$PREFIX/include" LDFLAGS="-L$PREFIX/lib -Wl,-headerpad_max_install_names"
 export PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig PKG_CONFIG_PATH=
 HOST=--host=x86_64-apple-darwin
 JOBS=8

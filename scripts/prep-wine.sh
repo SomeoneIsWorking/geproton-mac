@@ -1,33 +1,25 @@
 #!/bin/bash
-# Apply GE-Proton's Wine patch set (section 2 of patches/protonprep-valve-staging.sh)
-# to src/proton-ge/wine, unchanged, then the macOS layer from patches/macos/.
-# Usage: scripts/prep-wine.sh   (logs to build/prep-wine.log)
+# Fetch the pinned Wine (wine.pin) into $BUILD_ROOT/src/wine and run the generators Proton's build
+# runs on it. Discards any change in that tree.
+# Usage: scripts/prep-wine.sh   (logs to $BUILD_ROOT/build/prep-wine.log)
 case "${1:-}" in -h|--help) sed -n "2,4p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
-set -u
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-GE=$ROOT/src/proton-ge
-mkdir -p "$ROOT/build"
-LOG=$ROOT/build/prep-wine.log
-export PATH=/opt/homebrew/opt/gpatch/libexec/gnubin:/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/flex/bin:$PATH
-
-# Section 2 verbatim, plus the patch helpers from the script header.
+set -eu
+. "$(dirname "$0")/env.sh"
+W=$BUILD_ROOT/src/wine
+LOG=$BUILD_ROOT/build/prep-wine.log
+mkdir -p "$BUILD_ROOT/build" "$W"
+export PATH=/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/flex/bin:$PATH
+repo=$(sed -n 's/^repo: //p' "$ROOT/wine.pin")
+sha=$(sed -n 's/^sha: //p' "$ROOT/wine.pin")
+cd "$W"
+[ -d .git ] || git init -q .
+git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q --depth 1 "$repo" "$sha"
+git checkout -qf --detach "$sha"
+git clean -qxfd
 {
-  sed -n '/^apply_patch()/,/^### (1) PREP SECTION/p' "$GE/patches/protonprep-valve-staging.sh" | sed '$d'
-  sed -n '/^### (2) WINE PATCHING/,/^### END WINE PATCHING/p' "$GE/patches/protonprep-valve-staging.sh"
-} > "$ROOT/build/ge-wine-section.sh"
-
-cd "$GE" && bash "$ROOT/build/ge-wine-section.sh" > "$LOG" 2>&1
-echo "GE section exit: $?"
-
-# macOS layer (ours): patches/macos/*.patch in order.
-cd "$GE/wine"
-for p in "$ROOT"/patches/macos/*.patch; do
-  [ -e "$p" ] || continue
-  echo "MACOS: $(basename "$p")" >> "$LOG"
-  patch -Np1 < "$p" >> "$LOG" 2>&1 || echo "MACOS PATCH FAILED: $p"
-done
-autoreconf -f >> "$LOG" 2>&1 && ./tools/make_requests >> "$LOG" 2>&1
-# Generated sources Proton's Makefile.in makes (wine/vulkan.h, spec files).
-XDG_CACHE_HOME=$ROOT/build/cache dlls/winevulkan/make_vulkan -x vk.xml -X video.xml >> "$LOG" 2>&1 || echo "make_vulkan FAILED"
-tools/make_specfiles >> "$LOG" 2>&1 || echo "make_specfiles FAILED"
-echo "failed hunks:"; grep -nE 'FAILED|rejects|malformed|Reversed' "$LOG" | head -40
+  autoreconf -f && ./tools/make_requests
+  # Generated sources Proton's Makefile.in makes (wine/vulkan.h, spec files).
+  XDG_CACHE_HOME=$BUILD_ROOT/build/cache dlls/winevulkan/make_vulkan -x vk.xml -X video.xml
+  tools/make_specfiles
+} > "$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+echo "Wine $sha ready in $W"
