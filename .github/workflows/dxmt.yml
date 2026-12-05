@@ -216,5 +216,8 @@ jobs:
             gh release upload "$tag" "dxmt-$SHORT.tar.gz" --clobber -R "$GITHUB_REPOSITORY"
             gh release edit "$tag" --notes "$notes" -R "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "dxmt-$SHORT.tar.gz" --title "$tag" --notes "$notes" --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY"
+            # a fork or d3d9 build must not become the repo's Latest release (the runner release is)
+            latest=""
+            if [ "$SHORT" != "$(echo "$DXMT_SHA" | cut -c1-7)" ]; then latest="--latest=false"; fi
+            gh release create "$tag" "dxmt-$SHORT.tar.gz" --title "$tag" --notes "$notes" --target "$GITHUB_SHA" $latest -R "$GITHUB_REPOSITORY"
           fi
