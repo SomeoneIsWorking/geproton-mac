@@ -193,7 +193,10 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
   Media Foundation decodes WMV, and the FNA fork plays a game's own `.wmv` through Media Foundation's
   Source Reader. Dust: An Elysian Tail through fumarole on this runner played its 15 s splash to the
   end (355 frames at 24 fps, stereo at 44.1 kHz), and frames dumped from the decoder showed each logo
-  in its colours; the game then went on.
+  in its colours; the game then went on. Open: on the first run after the prefix is updated for a new
+  runner, the decoded type's `MF_MT_FRAME_RATE` reads as nonsense (41334 and 45145 fps seen; 24 on
+  later runs). Playback times frames by their timestamps, so the splash still played in 15.0 s; only
+  the logged rate and `Video.FromUriEXT`'s frame rate are wrong.
 
 ## Prior art used
 
