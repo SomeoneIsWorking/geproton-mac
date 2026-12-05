@@ -215,6 +215,16 @@ Measured 2026-12-05 on The Big Catch: Tacklebox through Painted Wall 0.6.0-751: 
 stayed at 0 bytes through Close game and quit, and `MTL_HUD_ENABLED=1 MTL_HUD_LOG_ENABLED=1` counted
 frames 50 to 666 in 5.15 s (about 120 fps).
 
+## Releases
+
+`GE-Proton11-12-macos-1` is the whole runner as installed on the Mac on 2026-11-24 (Wine with
+`patches/macos/` as of 9ee8dd9, DXMT 0df86108), with `GE-Proton11-12-macos-x86_64.tar.gz` and its
+`.sha512sum`; tarball sha256 `b00f93f36b1b038771c12bb36177c554e9426be716b8f0966485eb4fdecedb83`. The
+tag sits on `main` at the time of publishing, not on 9ee8dd9. Packed from the installed folder with
+`tar` and no macOS metadata; the unpacked copy matched it file for file and booted a fresh prefix.
+It still reads `OPENSU_EMBED_SOCKET`, where Painted Wall now sets `PAINTEDWALL_EMBED_SOCKET`, and
+its host dylibs and many PE modules carry this build machine's paths.
+
 ## Tests
 
 `tests/build-tests.sh` builds each `tests/*.c` as a 32-bit and a 64-bit .exe (clang-cl, xwin SDK).
