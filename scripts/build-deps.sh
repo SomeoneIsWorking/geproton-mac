@@ -1,8 +1,9 @@
 #!/bin/bash
 # Build the x86_64 host libraries Wine needs into build/deps (run on Apple Silicon; tests run under Rosetta).
 # freetype (fonts), gmp + nettle + gnutls (schannel/bcrypt: TLS for curl-on-Schannel in games),
-# MoltenVK (Vulkan on Metal; Khronos' prebuilt release, x86_64 slice).
-case "${1:-}" in -h|--help) sed -n "2,4p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
+# MoltenVK (Vulkan on Metal; Khronos' prebuilt release, x86_64 slice), FFmpeg (LGPL, for winedmo:
+# Media Foundation and DirectShow decoding, e.g. WMV). Needs nasm (brew install nasm).
+case "${1:-}" in -h|--help) sed -n "2,5p" "$0" | sed "s/^# \{0,1\}//"; exit 0;; esac
 set -eu
 . "$(dirname "$0")/env.sh"
 PREFIX=$BUILD_ROOT/build/deps
@@ -65,5 +66,14 @@ if ! built moltenvk; then
   lipo -thin x86_64 "$d/MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib" -output "$PREFIX/lib/libMoltenVK.dylib"
   codesign -s - -f "$PREFIX/lib/libMoltenVK.dylib"
   cp "$d/MoltenVK/LICENSE" "$PREFIX/MoltenVK-LICENSE"; rm -f "$f"; mark moltenvk
+fi
+if ! built ffmpeg; then
+  # LGPL only (no --enable-gpl/nonfree), FFmpeg's own demuxers and decoders, no external libraries.
+  # The checksum is of the ffmpeg.org tarball as first downloaded (its .asc not checked).
+  d=$(fetch 05ee0b03119b45c0bdb4df654b96802e909e0a752f72e4fe3794f487229e5a41 https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz)
+  (cd "$d" && arch -x86_64 ./configure --prefix="$PREFIX" --cc="$CC" --arch=x86_64 --extra-cflags="$CFLAGS" \
+      --extra-ldflags="$LDFLAGS" --enable-shared --disable-static --disable-autodetect --disable-programs --disable-doc \
+      --disable-network --disable-avdevice --disable-avfilter --disable-encoders --disable-muxers --disable-devices \
+      --disable-filters --disable-debug && make -j$JOBS && make install); mark ffmpeg
 fi
 echo "deps in $PREFIX:"; ls "$PREFIX/lib"/*.dylib

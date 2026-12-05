@@ -16,6 +16,7 @@ for f in COPYING.LESSERv3 COPYINGv2; do cp "$S/nettle-3.10.1/$f" "$L/nettle-$f.t
 cp "$S/gnutls-3.8.9/COPYING.LESSERv2" "$L/gnutls-LGPL-2.1.txt"
 cp "$S/freetype-2.13.3/docs/FTL.TXT" "$L/freetype-FTL.txt"
 cp "$BUILD_ROOT/build/deps/MoltenVK-LICENSE" "$L/MoltenVK.txt"
+cp "$S/ffmpeg-8.0.1/COPYING.LGPLv2.1" "$L/FFmpeg-LGPL-2.1.txt"
 cat > "$L/SOURCES.md" <<SOURCES
 # Sources of this runner
 
@@ -29,6 +30,7 @@ cat > "$L/SOURCES.md" <<SOURCES
 | GMP 6.3.0 | LGPL-3.0-or-later or GPL-2.0-or-later | https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz |
 | FreeType 2.13.3 | FreeType Licence | https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz |
 | MoltenVK 1.4.2 (Khronos' build) | Apache-2.0 | https://github.com/KhronosGroup/MoltenVK/tree/v1.4.2 |
+| FFmpeg 8.0.1 (libavcodec, libavformat, libavutil, libswscale, libswresample; LGPL build, no GPL or nonfree parts) | LGPL-2.1-or-later | https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz |
 
 Build scripts: geproton-mac $(git -C "$ROOT" rev-parse HEAD).
 SOURCES

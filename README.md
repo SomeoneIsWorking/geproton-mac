@@ -129,8 +129,8 @@ winewayland drivers (configured `--without-x --without-wayland`), ALSA/PulseAudi
 fsync, ntsync, the Steam runtime, NVIDIA libraries.
 
 Turned off at configure (`scripts/build-wine.sh`): `loader64` (Valve's extra `wine64` loader; the
-x86_64 `wine` already is the 64-bit loader), `winedmo` (GE's ffmpeg video path; needs an x86_64
-ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
+x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on macOS). `winedmo`
+(Media Foundation and DirectShow decoding) is built against the LGPL FFmpeg from `build-deps.sh`.
 
 ## Status
 
@@ -189,6 +189,11 @@ ffmpeg), `wineopenxr` (no OpenXR loader on macOS).
     above Painted Wall and every app. Embedded windows are now held at level 0, let clicks through and
     never become key; measured at layer 0, alpha 0, hosted live, Painted Wall still the front app.
     `WINEMAC_EMBED_TEST=hello-only` says hello and nothing else, for Painted Wall's fallback.
+- 2026-12-05: XNA videos. `winedmo` is built against an LGPL FFmpeg 8.0.1 (`build-deps.sh`), so
+  Media Foundation decodes WMV, and the FNA fork plays a game's own `.wmv` through Media Foundation's
+  Source Reader. Dust: An Elysian Tail through fumarole on this runner played its 15 s splash to the
+  end (355 frames at 24 fps, stereo at 44.1 kHz), and frames dumped from the decoder showed each logo
+  in its colours; the game then went on.
 
 ## Prior art used
 
