@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fail if any file or link in a folder names this user or a path under /Users/.
 
-Usage: scripts/check-paths.py <folder> <user-name>
+Usage: scripts/check-paths.py <folder> [user-name]   (the user name defaults to the current user)
 """
+import getpass
 import os
 import re
 import sys
@@ -12,7 +13,11 @@ ALLOWED = b"/Users/runner/work/geproton-mac/"
 
 
 def main() -> int:
-    folder, user = sys.argv[1], sys.argv[2].encode()
+    if len(sys.argv) not in (2, 3) or sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    folder = sys.argv[1]
+    user = (sys.argv[2] if len(sys.argv) == 3 else getpass.getuser()).encode()
     found, allowed, files = [], 0, 0
     for top, dirs, names in os.walk(folder):
         for name in names + dirs:
