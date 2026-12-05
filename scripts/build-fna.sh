@@ -59,6 +59,7 @@ cp "$B/fna-out/FNA.dll" "$OUT/"
 msbuild "$S/netstub/FNA.NetStub.csproj" -nologo -v:m -p:Configuration=Release -p:Platform=x86 \
   -p:PathMap="$BUILD_ROOT=/geproton-mac" -p:Deterministic=true >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
 cp "$S/netstub/bin/Release/FNA.NetStub.dll" "$OUT/"
+rm -rf "$OUT/relink"
 dotnet build "$ROOT/fna/relink/relink.csproj" -c Release -o "$OUT/relink" -p:PathMap="$ROOT=/geproton-mac" \
   -p:DebugType=none -p:EnableSourceLink=false \
   >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }

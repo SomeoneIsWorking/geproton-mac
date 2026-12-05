@@ -3,14 +3,15 @@
 # $BUILD_ROOT/dist/fna is missing, and add its licences and sources to share/licenses/. Layout (a
 # stable interface for fumarole; tell it and painted-wall before changing it):
 #   fna/*.dll, fna/SOURCE   FNA.dll, FNA.NetStub.dll and the i686 natives, to go beside the game exe
-#   fna/relink/fna-relink   relinks a game's XNA assemblies to FNA (needs the .NET 8 runtime)
+#   fna/relink/fna-relink.exe  relinks a game's XNA assemblies to FNA; a .NET Framework 4.0 program
+#                           run with the runner's wine in the game's prefix (no host .NET needed)
 #   fna/tools/              convert-xna-videos.sh and theora-encode, WMV to .ogv (needs ffmpeg)
 # Usage: scripts/add-fna.sh <runner-dir>
 set -eu
-case "${1:-}" in -h|--help|"") sed -n 2,8p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help|"") sed -n 2,9p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
 D=$1; F=$BUILD_ROOT/dist/fna; S=$BUILD_ROOT/src/fna-libs; X=$BUILD_ROOT/src/xiph
-[ -f "$F/FNA.dll" ] || "$ROOT/scripts/build-fna.sh" > /dev/null
+[ -f "$F/FNA.dll" ] && [ -f "$F/relink/fna-relink.exe" ] || "$ROOT/scripts/build-fna.sh" > /dev/null
 [ -x "$F/host/theora-encode" ] || "$ROOT/scripts/build-theora-encoder.sh" > /dev/null
 rm -rf "$D/fna"; mkdir -p "$D/fna/tools"
 cp "$F"/*.dll "$F/SOURCE" "$D/fna/"

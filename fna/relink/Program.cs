@@ -1,6 +1,8 @@
 // fna-relink: point an XNA 4.0 game's assemblies at FNA instead of Microsoft's XNA Framework.
 //
-// Usage: fna-relink <fna-dir> <in-dir> <out-dir> <file>...
+// Usage: <runner>/bin/wine <runner>/fna/relink/fna-relink.exe <fna-dir> <in-dir> <out-dir> <file>...
+//   A .NET Framework 4.0 program: it runs in the game's prefix under the runner's own Wine, so no
+//   host needs a .NET runtime. Directories are Windows paths (Z:\Users\…); file names are bare.
 //   Reads each named assembly (DustAET.exe, its own .dll files) from in-dir and writes the relinked
 //   copy to out-dir. Every type the game takes from a Microsoft.Xna.Framework* assembly is taken from
 //   the FNA assembly in fna-dir that defines it: FNA.dll, or FNA.NetStub.dll for XNA's Xbox Live types
@@ -12,17 +14,21 @@
 //   name, each printed when it is; a fix whose method is missing also makes the status 1. An assembly
 //   with no XNA reference is copied unchanged, and a file that isn't .NET is skipped (nothing written),
 //   so every .exe and .dll of an install can be named. Status 2 is a usage error.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
 // Methods made empty, by assembly name and "Namespace.Type::Method", with why.
-var fixes = new Dictionary<string, (string Method, string Why)[]>
+var fixes = new Dictionary<string, KeyValuePair<string, string>[]>
 {
     // Dust: An Elysian Tail's Steam build overwrites XNA's GraphicsAdapter.IsProfileSupported (public and
     // private overloads) in memory with methods returning true, to skip XNA's HiDef check. FNA has no
     // private overload, so the lookup is null and the game stops; FNA needs no such check skipped, and
     // patching its compiled code would be unsafe anyway.
-    ["SteamWrapped"] = new[] { ("SteamWrapped.SteamWraps::chk",
+    ["SteamWrapped"] = new[] { new KeyValuePair<string, string>("SteamWrapped.SteamWraps::chk",
         "overwrites XNA's GraphicsAdapter.IsProfileSupported in memory; FNA needs no HiDef check skipped") },
 };
 
@@ -41,16 +47,16 @@ foreach (string name in new[] { "FNA", "FNA.NetStub" })
     using var fna = AssemblyDefinition.ReadAssembly(Path.Combine(fnaDir, name + ".dll"));
     foreach (TypeDefinition type in fna.MainModule.GetTypes())
         if (type.IsPublic || type.IsNestedPublic)
-            definedIn.TryAdd(type.FullName, name);
+            if (!definedIn.ContainsKey(type.FullName)) definedIn[type.FullName] = name;
     foreach (ExportedType forwarded in fna.MainModule.ExportedTypes)
-        definedIn.TryAdd(forwarded.FullName, name);
+        if (!definedIn.ContainsKey(forwarded.FullName)) definedIn[forwarded.FullName] = name;
 }
 
 Directory.CreateDirectory(outDir);
 var resolver = new DefaultAssemblyResolver();
 resolver.AddSearchDirectory(inDir);
 int status = 0;
-foreach (string file in args[3..])
+foreach (string file in args.Skip(3))
 {
     string source = Path.Combine(inDir, file), dest = Path.Combine(outDir, file);
     AssemblyDefinition assembly;
@@ -99,9 +105,10 @@ foreach (string file in args[3..])
         foreach (AssemblyNameReference reference in xna)
             module.AssemblyReferences.Remove(reference);
         if (fixes.TryGetValue(assembly.Name.Name, out var assemblyFixes))
-            foreach (var (method, why) in assemblyFixes)
+            foreach (var fix in assemblyFixes)
             {
-                string typeName = method[..method.IndexOf("::")], methodName = method[(method.IndexOf("::") + 2)..];
+                string method = fix.Key, why = fix.Value;
+                string typeName = method.Substring(0, method.IndexOf("::")), methodName = method.Substring(method.IndexOf("::") + 2);
                 MethodDefinition? target = module.GetType(typeName)?.Methods.FirstOrDefault(m => m.Name == methodName);
                 if (target == null || !target.HasBody || target.ReturnType.FullName != "System.Void")
                 {
@@ -123,7 +130,7 @@ foreach (string file in args[3..])
         Console.WriteLine($"{file}: unchanged");
         continue;
     }
-    assembly.Name.PublicKey = Array.Empty<byte>();
+    assembly.Name.PublicKey = new byte[0];
     assembly.Name.HasPublicKey = false;
     assembly.Write(dest);
     Console.WriteLine($"{file}: {string.Join(", ", moved)}");
