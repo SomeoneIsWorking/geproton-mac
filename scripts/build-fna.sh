@@ -22,7 +22,11 @@ git -C "$S/fna/lib/FNA3D" submodule -q update --init --depth 1 MojoShader
 L=$S/fna/lib
 
 TC=$S/sdl3/build-scripts/cmake-toolchain-mingw64-i686.cmake
-FLAGS="-O2 $PREFIX_MAP"
+# SSE float math, not GCC's i686 default of x87: Rosetta runs x87 code many times slower, and
+# FAudio mixed slower than real time (crackling). Stack realignment because callers from 32-bit
+# Windows and Mono code keep only 4-byte stack alignment.
+CPU="-msse2 -mfpmath=sse -mstackrealign"
+FLAGS="-O2 $CPU $PREFIX_MAP"
 # No libgcc or libwinpthread DLLs to carry: link them in.
 LINK="-static-libgcc -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic"
 cm() { # source build-dir [cmake args]
@@ -38,7 +42,7 @@ cm() { # source build-dir [cmake args]
   cm "$L/FAudio" "$B/faudio" -DBUILD_SDL3=ON -DCMAKE_PREFIX_PATH="$B/prefix"
 } || { tail -30 "$LOG"; exit 1; }
 # Theorafile has only a Makefile, which knows a MinGW target by its triplet.
-( cd "$L/Theorafile" && git clean -qxf && make CC="i686-w64-mingw32-gcc $PREFIX_MAP" \
+( cd "$L/Theorafile" && git clean -qxf && make CC="i686-w64-mingw32-gcc $CPU $PREFIX_MAP" \
     && mv libtheorafile.dll "$B/" && git clean -qxf ) >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
 # Mono loads a P/Invoke library from beside the game exe, not from an x86/ folder, so these sit
 # with FNA.dll, and all of dist/fna goes beside the game exe.
@@ -56,6 +60,7 @@ msbuild "$S/netstub/FNA.NetStub.csproj" -nologo -v:m -p:Configuration=Release -p
   -p:PathMap="$BUILD_ROOT=/geproton-mac" -p:Deterministic=true >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
 cp "$S/netstub/bin/Release/FNA.NetStub.dll" "$OUT/"
 dotnet build "$ROOT/fna/relink/relink.csproj" -c Release -o "$OUT/relink" -p:PathMap="$ROOT=/geproton-mac" \
+  -p:DebugType=none -p:EnableSourceLink=false \
   >> "$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
 { echo "FNA $(git -C "$S/fna" rev-parse HEAD)"; echo "SDL $(git -C "$S/sdl3" rev-parse HEAD)"
   echo "FNA.NetStub $(git -C "$S/netstub" rev-parse HEAD)"
