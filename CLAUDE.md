@@ -1,0 +1,7 @@
+# geproton-mac
+
+## A fix to third-party code goes in the user's fork of it
+
+When a fix belongs in a third-party project (Wine, DXMT, SDL, FNA, FAudio, FNA3D and the like), make it in the user's fork under SomeoneIsWorking and pin the fork's commit here. Don't work around a bug in the wrong layer because upstream won't take the patch. Some upstreams (SDL, FNA, FAudio) refuse AI-written contributions: that limits what goes upstream, not what the forks carry. Nothing from a fork goes upstream unless the user asks.
+
+Use an existing fork when there is one. Forks keep one branch per project on top of an upstream release, e.g. SomeoneIsWorking/SDL `geproton-mac/release-3.4.22` (SDL 3.4.22, the version FNA pins), beside that fork's other projects' branches.
