@@ -1,6 +1,6 @@
 # D3D9 (and DirectDraw) on Metal through DXMT
 
-Status: planned. Design below is filled in before the build.
+Status: in progress. Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
 (`docs/issues/zuma-revenge-white-screen.md`): "[quote removed]". Asked why the first attempt
@@ -26,3 +26,76 @@ The user, 2026-12-08 on the Mac: "[quote removed]"
   display capture) is allowed but optional.
 - The d3d9 Metal path presents into a resizable window from the start; DXMT's D3D10/11 games
   behave the same.
+
+# Design
+
+## Layers
+
+    game -> ddraw.dll (DirectDraw 1-7, Direct3D 1-7 on D3D9: SomeoneIsWorking/dxwrapper, its Dd7to9 layer)
+         -> d3d9.dll  (native D3D9 front end on DXMT's Metal core: SomeoneIsWorking/dxmt, branch d3d9)
+         -> winemetal -> Metal
+
+Both DLLs are built from source in CI from the forks, pinned by commit, and replace Wine's builtin
+`ddraw.dll` and `d3d9.dll` in the runner the way DXMT already replaces `d3d11.dll` (`add-dxmt.sh`;
+wined3d's copies stay in `lib/wine/wined3d/`). No OpenGL and no Vulkan in the path.
+
+## DirectDraw goes onto the d3d9 path
+
+Wine's `ddraw` is written on wined3d, whose only GPU back ends are OpenGL and Vulkan, so DirectDraw
+can't stay on it. Two ways onto Metal: DXMT carries DirectDraw and Direct3D 7 itself (a second
+implementation of everything wined3d's ddraw does, about 30k lines in Wine), or DirectDraw is
+translated to D3D9 and rides the new d3d9 front end. The second is chosen: dxwrapper's Dd7to9 is a
+complete DirectDraw/Direct3D 1-7 on D3D9 (zlib licence, so a fork may carry it, changes marked), it
+already runs under Wine over DXVK's d3d9, and every DirectDraw game then needs only d3d9 to be right.
+Cost: an MSVC codebase to build with clang in CI, carried in the fork.
+
+Zuma's Revenge (DirectDraw 7 + Direct3D 7) is the first target. Its start-up 3D test (PopCap's
+`Test3D`) draws two quads with FVF 0x1c4 (pre-transformed, diffuse, specular, one texture), alpha
+blended SRCALPHA/INVSRCALPHA with culling off, then locks the surface and compares pixels.
+
+## d3d9 front end (DXMT fork)
+
+- Shaders are Metal source generated at run time and compiled with `newLibraryWithSource` (the
+  system's Metal compiler, present on every Mac). The fixed-function pipeline is one generator keyed
+  by the state that changes its code (vertex inputs, texture stage ops and args, alpha test, fog,
+  lighting), with a pipeline cache keyed by that key, the render target formats and the blend state.
+  SM1-3 shaders get a DXSO-to-MSL translator with the same cache; pixel shaders 1.x-2.0 come first
+  (dxwrapper's palette and colour-key shaders), vertex shaders after.
+- State is applied, not only stored: blend, alpha test (in the shader), culling, depth and stencil,
+  scissor, viewport, samplers through DXMT's sampler objects.
+- Resources: textures and surfaces in the common formats (8888, X888, 565, 1555, 4444, DXT1-5; P8
+  converted on upload), `LockRect`, `GetDC`, offscreen plain surfaces, render targets, depth
+  stencil; `StretchRect`, `UpdateSurface`, `UpdateTexture`, `ColorFill`, `GetRenderTargetData`,
+  `GetFrontBufferData`, `Reset`.
+- Present goes through DXMT's `Presenter`, which scales the back buffer into the window's drawable.
+
+## Frame probe
+
+`DXMT_FRAME_DUMP=<folder>` makes DXMT's `Presenter` save the presented image as
+`<folder>/frame-<pid>-<n>.ppm` on the first present and every `DXMT_FRAME_DUMP_EVERY` (default 60),
+with a `dxmt frame-dump:` line giving size, share of non-black pixels and mean colour. It lives in the
+presenter so d3d9, d3d10 and d3d11 all have it. `tests/desktop_run.py` sets it.
+
+## Windows
+
+- Display modes are emulated by default in winemac, as the embed path already does: a game's mode
+  change is recorded and reported back, the real display is never switched or captured.
+- A window that covers the (emulated) screen is shown as an ordinary titled, resizable window of the
+  mode's size, with `NSWindowCollectionBehaviorFullScreenPrimary`, so the green button and macOS full
+  screen work and Cmd-Tab leaves it. Answering a full-screen request with `toggleFullScreen` is
+  allowed, not required.
+- The picture scales to the window: DXMT's drawable keeps the swap chain's size and the presenter
+  scales into the view; wined3d GL games keep GE's fullscreen-hack scaling.
+- Test runs use the same mechanism, plus the embed hold that keeps the window behind and unfocused
+  (`tests/desktop_run.py`).
+
+## Milestones (each proved with a frame from the probe or a test program's known pixels)
+
+1. Probe in the presenter.
+2. d3d9: textures, fixed-function pipeline, blend and other states, locks and copies; a test
+   program per feature with known pixels.
+3. dxwrapper fork builds `ddraw.dll` in CI; Zuma's Revenge passes its 3D test (`Test3D`
+   `FailureReason` empty) and its title screen shows in a probe frame.
+4. Pixel shaders 1.x-2.0, then vertex shaders.
+5. Window behaviour above.
+6. Runner release with both DLLs.

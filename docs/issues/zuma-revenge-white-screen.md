@@ -21,6 +21,14 @@ wined3d, which runs over OpenGL by default.
   `wined3d_texture_vk_prepare_location Unhandled location WINED3D_LOCATION_DRAWABLE` and nothing
   reaches the screen.
 
+- The game's start-up 3D test failed under the Vulkan renderer too: `HKCU\Software\SteamPopCap\
+  ZumasRevenge\Test3D` `FailureReason="[quote removed]"`, written 2026-12-08 14:15 UTC
+  during that run. After it the game loops on 2D DirectDraw set-up (cooperative level, display mode,
+  surfaces, clipper, Blt, Lock, release), about once a second, and shows nothing.
+- The user then asked for Metal instead of Vulkan (`docs/plans/d3d9-metal.md`), so the wined3d
+  Vulkan work (presenting the front buffer from the Vulkan swap chain, a wined3d frame probe) was
+  taken out unfinished. The fix now is DirectDraw and D3D9 on Metal per that plan.
+
 ## Test runs
 
 The user, 2026-12-08 on the Mac: "[quote removed]"
