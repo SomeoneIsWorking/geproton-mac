@@ -1,17 +1,22 @@
 #!/usr/bin/env -S python3 -I
-"""Run a Steam game through fumarole without touching the user's desktop, and keep its frames.
+"""Run a Steam game or a Windows program without touching the user's desktop, and keep its frames.
 
   desktop_run.py [--wine WINE] [--size WxH] [--seconds N] [--frames N] [--every N] [--out DIR] APPID
+  desktop_run.py --exe PROGRAM [--prefix DIR] [options]
 
-The game runs inside a Wine virtual desktop (`explorer /desktop=runnermac,WxH`, through fumarole's
---wrapper), so it never changes the display mode or covers the screen. A stand-in for Painted Wall's
-embed socket answers winemac's hello with the same size, so every window stays transparent, behind
+The game runs inside a Wine virtual desktop, so it never changes the display mode or covers the
+screen: `explorer /desktop=runnermac,WxH` through fumarole's --wrapper for a Steam game, and for --exe
+the prefix's own desktop setting (HKCU\\Software\\Wine\\Explorer), so the program keeps Wine's stdout.
+A stand-in for Painted Wall's embed socket answers winemac's hello with the same size, so every
+window stays transparent, behind
 the user's windows, ignores the mouse and never becomes key, and the app never takes the foreground.
 
 The picture comes from the frame probes into OUT/frames: DXMT's (DXMT_FRAME_DUMP, every present on
 Metal) and winemac's (WINEMAC_FRAME_DUMP, OpenGL swaps). The run ends, through fumarole's own stop
-(SIGTERM to its PID, which ends the prefix's Wine session), once --frames frames are saved or after
---seconds. Output in OUT: game.log (fumarole and Wine output) and frames/*.ppm.
+(SIGTERM to its PID, which ends the prefix's Wine session), or for --exe through `wineserver -k` on
+its prefix, once --frames frames are saved, after --seconds, or when the program exits. Output in
+OUT: game.log (fumarole, Wine and program output) and frames/*.ppm; for --exe the end of game.log is
+printed too.
 
 Exits 0 if at least one frame was saved.
 """
@@ -52,7 +57,10 @@ def main():
     if os.environ.get("DESKTOP_RUN_WINE") and not (len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help")):
         wrap()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("appid")
+    ap.add_argument("appid", nargs="?", help="the Steam app to launch through fumarole")
+    ap.add_argument("--exe", help="run this Windows program instead of a Steam game")
+    ap.add_argument("--prefix", default=str(ROOT / "scratch/desktop-run/prefix"),
+                    help="the Wine prefix for --exe (default scratch/desktop-run/prefix, made on first use)")
     ap.add_argument("--wine", default=str(RUNNER / "bin/wine"), help="the runner's bin/wine (default: Painted Wall's runner)")
     ap.add_argument("--size", default="1280x720", help="virtual desktop and screen size (default 1280x720)")
     ap.add_argument("--seconds", type=float, default=60, help="stop after this long (default 60)")
@@ -60,6 +68,8 @@ def main():
     ap.add_argument("--every", type=int, default=60, help="save every Nth shown frame (default 60)")
     ap.add_argument("--out", help="output folder (default: a new folder under scratch/desktop-run/)")
     a = ap.parse_args()
+    if bool(a.appid) == bool(a.exe):
+        ap.error("give either APPID or --exe")
     width, height = (int(v) for v in a.size.split("x"))
 
     if a.out:
@@ -68,7 +78,8 @@ def main():
     else:
         base = ROOT / "scratch/desktop-run"
         base.mkdir(parents=True, exist_ok=True)
-        out = pathlib.Path(tempfile.mkdtemp(prefix=f"{a.appid}-", dir=base))
+        name = a.appid or pathlib.Path(a.exe).stem
+        out = pathlib.Path(tempfile.mkdtemp(prefix=f"{name}-", dir=base))
     frames = out / "frames"
     frames.mkdir(exist_ok=True)
 
@@ -84,14 +95,26 @@ def main():
                WINEMAC_FRAME_DUMP=str(frames), WINEMAC_FRAME_DUMP_EVERY=str(a.every),
                DXMT_FRAME_DUMP=str(frames), DXMT_FRAME_DUMP_EVERY=str(a.every))
     log = out / "game.log"
-    cmd = ["fumarole", "launch", a.appid, "--wine", a.wine, "--wrapper", str(pathlib.Path(__file__).resolve()),
-           "--log", str(out / "steamclient.log")]
+    if a.exe:
+        exe = pathlib.Path(a.exe).resolve()
+        env.update(WINEPREFIX=a.prefix, WINEDEBUG=os.environ.get("WINEDEBUG", "-all"),
+                   MVK_CONFIG_LOG_LEVEL=os.environ.get("MVK_CONFIG_LOG_LEVEL", "1"))
+        for key, name, value in ((r"HKCU\Software\Wine\Explorer", "Desktop", "runnermac"),
+                                 (r"HKCU\Software\Wine\Explorer\Desktops", "runnermac", a.size)):
+            subprocess.run([a.wine, "reg", "add", key, "/v", name, "/d", value, "/f"], env=env, check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cmd = [a.wine, str(exe)]
+        cwd, what = exe.parent, "wine"
+    else:
+        cmd = ["fumarole", "launch", a.appid, "--wine", a.wine, "--wrapper", str(pathlib.Path(__file__).resolve()),
+               "--log", str(out / "steamclient.log")]
+        cwd, what = None, "fumarole"
     with open(log, "w") as logf:
-        game = subprocess.Popen(cmd, env=env, stdout=logf, stderr=subprocess.STDOUT)
-    print(f"fumarole pid {game.pid}, output in {out}", flush=True)
+        game = subprocess.Popen(cmd, env=env, cwd=cwd, stdout=logf, stderr=subprocess.STDOUT)
+    print(f"{what} pid {game.pid}, output in {out}", flush=True)
 
     start = time.time()
-    reason = "fumarole exited"
+    reason = f"{what} exited"
     while game.poll() is None:
         saved = len(list(frames.glob("*.ppm")))
         if saved >= a.frames:
@@ -102,16 +125,21 @@ def main():
             break
         time.sleep(1)
     if game.poll() is None:
-        game.send_signal(signal.SIGTERM)
+        if a.exe:
+            wineserver = pathlib.Path(a.wine).with_name("wineserver")
+            subprocess.run([str(wineserver), "-k"], env=env, check=False)
+        else:
+            game.send_signal(signal.SIGTERM)
         try:
             game.wait(30)
         except subprocess.TimeoutExpired:
-            print(f"fumarole pid {game.pid} still running 30 s after SIGTERM", flush=True)
+            print(f"{what} pid {game.pid} still running 30 s after stopping it", flush=True)
     srv.close()
     saved = sorted(frames.glob("*.ppm"), key=os.path.getmtime)
-    print(f"stopped: {reason} after {time.time() - start:.0f} s; fumarole exit {game.returncode}", flush=True)
-    for line in log.read_text(errors="replace").splitlines():
-        if "frame-dump:" in line:
+    print(f"stopped: {reason} after {time.time() - start:.0f} s; {what} exit {game.returncode}", flush=True)
+    lines = log.read_text(errors="replace").splitlines()
+    for line in lines if not a.exe else lines[-80:]:
+        if a.exe or "frame-dump:" in line:
             print(line)
     print(f"{len(saved)} frames in {frames}")
     return 0 if saved else 1
