@@ -2,7 +2,7 @@
 """Run a Steam game or a Windows program without touching the user's desktop, and keep its frames.
 
   desktop_run.py [--wine WINE] [--size WxH] [--seconds N] [--frames N] [--every N] [--out DIR] APPID
-  desktop_run.py --exe PROGRAM [--prefix DIR] [options]
+  desktop_run.py --exe PROGRAM [--prefix DIR] [--arg ARG ...] [options]
 
 The game runs inside a Wine virtual desktop, so it never changes the display mode or covers the
 screen: `explorer /desktop=runnermac,WxH` through fumarole's --wrapper for a Steam game, and for --exe
@@ -59,6 +59,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("appid", nargs="?", help="the Steam app to launch through fumarole")
     ap.add_argument("--exe", help="run this Windows program instead of a Steam game")
+    ap.add_argument("--arg", action="append", default=[], help="an argument for the --exe program (repeatable)")
     ap.add_argument("--prefix", default=str(ROOT / "scratch/desktop-run/prefix"),
                     help="the Wine prefix for --exe (default scratch/desktop-run/prefix, made on first use)")
     ap.add_argument("--wine", default=str(RUNNER / "bin/wine"), help="the runner's bin/wine (default: Painted Wall's runner)")
@@ -103,7 +104,7 @@ def main():
                                  (r"HKCU\Software\Wine\Explorer\Desktops", "runnermac", a.size)):
             subprocess.run([a.wine, "reg", "add", key, "/v", name, "/d", value, "/f"], env=env, check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        cmd = [a.wine, str(exe)]
+        cmd = [a.wine, str(exe), *a.arg]
         cwd, what = exe.parent, "wine"
     else:
         cmd = ["fumarole", "launch", a.appid, "--wine", a.wine, "--wrapper", str(pathlib.Path(__file__).resolve()),
