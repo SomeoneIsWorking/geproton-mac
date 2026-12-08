@@ -123,6 +123,32 @@ blended SRCALPHA/INVSRCALPHA with culling off, then locks the surface and compar
   `GetFrontBufferData`, `Reset`.
 - Present goes through DXMT's `Presenter`, which scales the back buffer into the window's drawable.
 
+### SM1-3 shaders (milestone 5)
+
+- `d3d9_shader_bytecode`: decodes a shader's tokens (vs_1_1-3_0, ps_1_1-3_0) into instructions with
+  their registers, modifiers and swizzles, the `dcl` and `def` declarations, and the registers used.
+  `CreateVertexShader`/`CreatePixelShader` refuse a stream it can't decode.
+- `d3d9_shader_msl`: writes one Metal function for a decoded shader and a variant key. Temporaries,
+  address and loop registers are locals; float, int and bool constants come from a per-draw buffer
+  (vertex: 256 float4, pixel: 224; 16 int4 and 16 bools each), with `def` values compiled in.
+  Vertex variant: where each input register reads from (stream, type, offset, by `dcl` usage and
+  index against the vertex declaration), through the same fetch helpers as the fixed-function
+  vertex shader. Pixel variant: each sampler's texture kind and sampler state, the alpha test, and
+  which inputs the vertex stage writes (a missing one reads 0).
+- Vertex and pixel stages link by name: position, `diffuse`/`specular` for colours 0 and 1, `tc<n>`
+  for texture coordinates, `fog`, and `u<usage>_<index>` for other vs_3_0/ps_3_0 semantics. These
+  are the fixed-function names, so a shader vertex stage pairs with the fixed-function pixel stage
+  and the other way round. The vertex stage gets the fixed-function half-pixel correction on its
+  position.
+- The vertex-fetch helpers and the sampler declaration are shared modules
+  (`d3d9_vertex_fetch`, `d3d9_sampler_key`), used by both generators.
+- The pipeline cache keys a pipeline on its vertex and fragment functions and the output key.
+- Device state holds the bound shaders and their constants; state blocks capture them by type.
+- Pixel shaders 1.x add the `t` registers, `tex`/`texcoord`/`texkill`, the `texbem`/`texm3x*`
+  family and 1.4's `phase`; results are clamped to [-1, 1] as on that hardware.
+- Proof: `tests/d3d9/d3d9_shaders.c` in the fork assembles shaders at run time with
+  `D3DAssemble` (d3dcompiler_47) and reads back known pixels for each instruction group.
+
 ## Frame probe
 
 `DXMT_FRAME_DUMP=<folder>` makes DXMT's `Presenter` save the presented image as
