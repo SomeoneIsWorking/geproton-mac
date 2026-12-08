@@ -7,7 +7,7 @@ The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on w
 ran through Vulkan: "[quote removed]", then "[quote removed]".
 
 So D3D9 games draw on Metal directly through our DXMT fork (SomeoneIsWorking/dxmt), built from
-source in CI, with no OpenGL and no Vulkan in the path. wined3d's Vulkan renderer over MoltenVK was
+source on this Mac (`scripts/build-dxmt.sh`), with no OpenGL and no Vulkan in the path. wined3d's Vulkan renderer over MoltenVK was
 tried first and is dropped as the target.
 
 # Games run in a resizable Mac window
@@ -85,23 +85,19 @@ palette bands are written through `Lock` and flipped. Not covered by a test yet:
 
 ## Layers
 
-    game -> ddraw.dll (DirectDraw 1-7, Direct3D 1-7 on D3D9: SomeoneIsWorking/dxwrapper, its Dd7to9 layer)
-         -> d3d9.dll  (native D3D9 front end on DXMT's Metal core: SomeoneIsWorking/dxmt, branch d3d9)
+    game -> ddraw.dll (DirectDraw 1-7, Direct3D 7) or d3d9.dll
+            (both SomeoneIsWorking/dxmt, branch d3d9, on one `d3d9_core`)
          -> winemetal -> Metal
 
-Both DLLs are built from source in CI from the forks, pinned by commit, and replace Wine's builtin
-`ddraw.dll` and `d3d9.dll` in the runner the way DXMT already replaces `d3d11.dll` (`add-dxmt.sh`;
-wined3d's copies stay in `lib/wine/wined3d/`). No OpenGL and no Vulkan in the path.
+Both DLLs are built from the fork on this Mac, recorded by commit in `dxmt/BUILD`, and replace
+Wine's builtin `ddraw.dll` and `d3d9.dll` in the runner the way DXMT already replaces `d3d11.dll`
+(`add-dxmt.sh`; wined3d's copies stay in `lib/wine/wined3d/`). No OpenGL and no Vulkan in the path.
 
-## DirectDraw goes onto the d3d9 path
+## DirectDraw off wined3d
 
 Wine's `ddraw` is written on wined3d, whose only GPU back ends are OpenGL and Vulkan, so DirectDraw
-can't stay on it. Two ways onto Metal: DXMT carries DirectDraw and Direct3D 7 itself (a second
-implementation of everything wined3d's ddraw does, about 30k lines in Wine), or DirectDraw is
-translated to D3D9 and rides the new d3d9 front end. The second is chosen: dxwrapper's Dd7to9 is a
-complete DirectDraw/Direct3D 1-7 on D3D9 (zlib licence, so a fork may carry it, changes marked), it
-already runs under Wine over DXVK's d3d9, and every DirectDraw game then needs only d3d9 to be right.
-Cost: an MSVC codebase to build with clang in CI, carried in the fork.
+can't stay on it. dxwrapper's Dd7to9 (DirectDraw on D3D9) carried it first; it was replaced by
+DXMT's own ddraw front end on the d3d9 core (see "DirectDraw in DXMT itself").
 
 Zuma's Revenge (DirectDraw 7 + Direct3D 7) is the first target. Its start-up 3D test (PopCap's
 `Test3D`) draws two quads with FVF 0x1c4 (pre-transformed, diffuse, specular, one texture), alpha
@@ -140,14 +136,17 @@ blended SRCALPHA/INVSRCALPHA with culling off, then locks the surface and compar
   are the fixed-function names, so a shader vertex stage pairs with the fixed-function pixel stage
   and the other way round. The vertex stage gets the fixed-function half-pixel correction on its
   position.
-- The vertex-fetch helpers and the sampler declaration are shared modules
-  (`d3d9_vertex_fetch`, `d3d9_sampler_key`), used by both generators.
+- The Metal prelude (vertex fetch, fog, pixel centre, comparisons) and the sampler declaration are
+  shared modules (`d3d9_msl_prelude`, `d3d9_sampler_key`), used by both generators.
 - The pipeline cache keys a pipeline on its vertex and fragment functions and the output key.
 - Device state holds the bound shaders and their constants; state blocks capture them by type.
 - Pixel shaders 1.x add the `t` registers, `tex`/`texcoord`/`texkill`, the `texbem`/`texm3x*`
-  family and 1.4's `phase`; results are clamped to [-1, 1] as on that hardware.
+  family and 1.4's `phase`; values are clamped to [-8, 8], the `PixelShader1xMaxValue` reported.
 - Proof: `tests/d3d9/d3d9_shaders.c` in the fork assembles shaders at run time with
   `D3DAssemble` (d3dcompiler_47) and reads back known pixels for each instruction group.
+- Not done yet: vertex textures (`texldl` in a vertex shader), volume textures, sRGB reads and
+  writes, and a shader vertex stage feeding fixed-function stages whose `TEXCOORDINDEX` differs from
+  the stage number.
 
 ## Frame probe
 
@@ -214,7 +213,12 @@ DXMT's own ddraw (4), which was in progress.
    Zuma's loading screen fills the 800x600 probe frame through DXMT's ddraw, on that software path.
    Seen in `ddraw_d3d7.c`'s frame: a 1-pixel wrapped seam at a texel-aligned edge of a transformed
    quad, from the d3d9 core's pixel-centre placement; to check when Zuma's 3D path draws.
-5. Pixel shaders 1.x-2.0, then vertex shaders.
+5. Pixel shaders 1.x-2.0, then vertex shaders. Done 2026-12-08: SomeoneIsWorking/dxmt a8afc72
+   (recorded in `dxmt/BUILD`) reports shader model 3.0; `tests/d3d9/d3d9_shaders.c` passes its 20
+   checks through `tests/desktop_run.py --exe` (vs/ps 1.1, 2.0, 3.0 and ps 1.4, shader and
+   fixed-function stages mixed both ways, relative constants, texkill, alpha test, vertex fog, static
+   if, sincos, m4x4, cmp, vPos), and `d3d9_fixed_function.c` still passes its 24. Snakebird
+   (Unity 4.6, d3d9) shows its title menu in probe frame 1500 through `tests/desktop_run.py 357300`.
 6. Window behaviour above. Seen 2026-12-08 with `tests/d3d9/d3d9_fullscreen.c` in the virtual
    desktop: d3d9 places its full-screen popup at (0,0) and winemac puts it at (0,33), below the
    macOS menu bar. Fixed for embedded windows (Painted Wall and test runs) in Wine b5b0967: Cocoa
