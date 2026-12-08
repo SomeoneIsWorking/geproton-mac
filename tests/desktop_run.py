@@ -8,7 +8,8 @@ The game runs inside a Wine virtual desktop (`explorer /desktop=runnermac,WxH`, 
 embed socket answers winemac's hello with the same size, so every window stays transparent, behind
 the user's windows, ignores the mouse and never becomes key, and the app never takes the foreground.
 
-The picture comes from winemac's frame probe (WINEMAC_FRAME_DUMP, OpenGL swaps) into OUT/frames. The run ends, through fumarole's own stop
+The picture comes from the frame probes into OUT/frames: DXMT's (DXMT_FRAME_DUMP, every present on
+Metal) and winemac's (WINEMAC_FRAME_DUMP, OpenGL swaps). The run ends, through fumarole's own stop
 (SIGTERM to its PID, which ends the prefix's Wine session), once --frames frames are saved or after
 --seconds. Output in OUT: game.log (fumarole and Wine output) and frames/*.ppm.
 
@@ -80,7 +81,8 @@ def main():
     threading.Thread(target=serve_embed, args=(srv, width, height), daemon=True).start()
 
     env = dict(os.environ, DESKTOP_RUN_WINE=a.wine, DESKTOP_RUN_SIZE=a.size, PAINTEDWALL_EMBED_SOCKET=sock_path,
-               WINEMAC_FRAME_DUMP=str(frames), WINEMAC_FRAME_DUMP_EVERY=str(a.every))
+               WINEMAC_FRAME_DUMP=str(frames), WINEMAC_FRAME_DUMP_EVERY=str(a.every),
+               DXMT_FRAME_DUMP=str(frames), DXMT_FRAME_DUMP_EVERY=str(a.every))
     log = out / "game.log"
     cmd = ["fumarole", "launch", a.appid, "--wine", a.wine, "--wrapper", str(pathlib.Path(__file__).resolve()),
            "--log", str(out / "steamclient.log")]
