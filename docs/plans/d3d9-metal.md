@@ -174,9 +174,20 @@ DXMT's own ddraw (4), which was in progress.
    buffer are black, the size of winemac's menu-bar offset (milestone 5).
 4. DXMT's own `ddraw.dll` (see "DirectDraw in DXMT itself"): Zuma's Test3D and title screen in a
    probe frame with no dxwrapper in the runner; then dxwrapper is removed. DirectDraw surfaces done
-   (steps 1-2 above); Direct3D 7 next.
+   (steps 1-2 above). Direct3D 7 done (SomeoneIsWorking/dxmt 168b45a, `tests/ddraw/ddraw_d3d7.c`).
+   Every failed ddraw call is logged, and every call with `DXMT_LOG_LEVEL=trace` (dxmt b7bfcd8).
+   d3d9 takes 16-bit full-screen modes, emulated on the 32-bit display, as Windows does
+   (dxmt 70c3873, `tests/d3d9/d3d9_fullscreen.c 16`): Zuma's 3D path asks
+   `CheckDeviceType(R5G6B5, R5G6B5, full screen)`. A refusal sticks: the game stores
+   `RuntimeError` under `HKCU\Software\SteamPopCap\ZumasRevenge\Test3D` and stays on its
+   software DirectDraw path until it's removed. 2026-12-08: with the winemac fix in milestone 6,
+   Zuma's loading screen fills the 800x600 probe frame through DXMT's ddraw, on that software path.
+   Seen in `ddraw_d3d7.c`'s frame: a 1-pixel wrapped seam at a texel-aligned edge of a transformed
+   quad, from the d3d9 core's pixel-centre placement; to check when Zuma's 3D path draws.
 5. Pixel shaders 1.x-2.0, then vertex shaders.
 6. Window behaviour above. Seen 2026-12-08 with `tests/d3d9/d3d9_fullscreen.c` in the virtual
    desktop: d3d9 places its full-screen popup at (0,0) and winemac puts it at (0,33), below the
-   macOS menu bar.
+   macOS menu bar. Fixed for embedded windows (Painted Wall and test runs) in Wine b5b0967: Cocoa
+   no longer constrains their frame, so the popup stays at (0,0); the same 33 rows were missing
+   from Zuma's frames through dxwrapper. Windows on the plain desktop still need the design above.
 7. Runner release with DXMT's d3d9 and ddraw.
