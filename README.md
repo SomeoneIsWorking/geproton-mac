@@ -272,18 +272,20 @@ Run one with `build/wine/wine tests/build/<name>32.exe`; each prints `ok:` or `F
 
 ## Graphics plan
 
-DXMT needs full Xcode (its shaders compile with `metal`), which this Mac doesn't have, so it's built
-in CI: `.github/workflows/dxmt.yml` on GitHub's macOS runners, pinned to a DXMT commit. It publishes
-`dxmt-<short sha>.tar.gz` (the DLLs, `winemetal.so`, `SOURCE` and `SHA256SUMS`) as a release asset
+DXMT is built in CI: `.github/workflows/dxmt.yml` on GitHub's macOS runners, pinned to a commit of
+a DXMT repo (`dxmt_repo`, `dxmt_ref`; `d3d9=true` adds the d3d9 front end). It publishes
+`dxmt-<name>.tar.gz` (the DLLs, `winemetal.so`, `SOURCE` and `SHA256SUMS`) as a release asset
 rather than an Actions artifact, because the account's artifact storage is shared with other repos
-and was full. The run id and sums of the build in use are recorded in `dxmt/BUILD`. `scripts/add-dxmt.sh` fetches that release, checks it against
+and was full. `scripts/record-dxmt.sh <release>` records a build as the one in use in `dxmt/BUILD`
+(source, run id and sums). `scripts/add-dxmt.sh` fetches that release, checks it against
 `dxmt/BUILD` and puts it into a runner (`--remove` puts wined3d back); `package-runner.sh` calls it.
 
-D3D10/11 through DXMT (3Shain/dxmt, Metal); wined3d over OpenGL for D3D9 and older; Vulkan through
-MoltenVK. DXVK doesn't run on MoltenVK: DXVK 3.1.1 turns the device down with "Device does not
-support required feature 'geometryShader'" (measured 2026-11-19 with `tests/d3d9_device.c`), because
-Metal has no geometry shaders and DXVK requires them for every API. Making it work means a DXVK
-fork (as Gcenx's DXVK-macOS did for 1.10), so it's left out while D3D9 runs on wined3d.
+D3D9, D3D10 and D3D11 run on Metal through DXMT, from the user's fork SomeoneIsWorking/dxmt (branch
+`d3d9`), which adds a d3d9 front end; DirectDraw is to follow through a dxwrapper fork onto that
+d3d9. The design and milestones are in `docs/plans/d3d9-metal.md`. Vulkan runs through MoltenVK.
+DXVK doesn't run on MoltenVK: DXVK 3.1.1 turns the device down with "[quote removed]"
+(measured 2026-11-19 with `tests/d3d9_device.c`), because Metal
+has no geometry shaders and DXVK requires them for every API.
 
 ## Why Rosetta and not FEX (measured 2026-11-19)
 

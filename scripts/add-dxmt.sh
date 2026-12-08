@@ -1,5 +1,5 @@
 #!/bin/bash
-# Put DXMT (D3D10/11 on Metal) into a packaged runner in place of wined3d's d3d11, d3d10core and dxgi.
+# Put DXMT (D3D9/10/11 on Metal) into a packaged runner in place of wined3d's d3d11, d3d10core, dxgi and d3d9.
 # The wined3d versions are kept in lib/wine/wined3d/<arch>/; undo with --remove.
 # Usage: scripts/add-dxmt.sh <runner-dir> [dxmt-dir]   (dxmt-dir defaults to dist/dxmt-dl/dxmt-<sha> from dxmt/BUILD)
 set -eu
@@ -7,7 +7,7 @@ case "${1:-}" in -h|--help|"") sed -n 2,4p "$0" | sed 's/^# //'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
 R=$1; L=$R/lib/wine
 [ -d "$L/x86_64-windows" ] || { echo "not a runner: $R" >&2; exit 1; }
-DLLS="d3d11 d3d10core dxgi"
+DLLS="d3d11 d3d10core dxgi d3d9"
 if [ "${2:-}" = --remove ]; then
   for a in x86_64-windows i386-windows; do for d in $DLLS; do
     [ -f "$L/wined3d/$a/$d.dll" ] && mv -f "$L/wined3d/$a/$d.dll" "$L/$a/$d.dll"; done
@@ -27,6 +27,8 @@ if [ -z "${2:-}" ] && [ ! -f "$D/x86_64-unix/winemetal.so" ]; then
 fi
 [ -f "$D/x86_64-unix/winemetal.so" ] || { echo "no DXMT build in $D" >&2; exit 1; }
 (cd "$D" && shasum -a 256 -c --quiet SHA256SUMS) || { echo "DXMT sums don't match" >&2; exit 1; }
+# builds made without d3d9=true have no d3d9.dll
+[ -f "$D/x86_64-windows/d3d9.dll" ] || DLLS="d3d11 d3d10core dxgi"
 for a in x86_64-windows i386-windows; do
   mkdir -p "$L/wined3d/$a"
   for d in $DLLS; do

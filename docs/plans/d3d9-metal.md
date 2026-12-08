@@ -76,6 +76,10 @@ blended SRCALPHA/INVSRCALPHA with culling off, then locks the surface and compar
 with a `dxmt frame-dump:` line giving size, share of non-black pixels and mean colour. It lives in the
 presenter so d3d9, d3d10 and d3d11 all have it. `tests/desktop_run.py` sets it.
 
+Known gap: a frame is written once its command buffer completes, checked at the next present, so a
+process's last present isn't saved (2026-12-08, `d3d9_fixed_function.c` presents 3 times and frames
+1 and 2 are saved). A test that needs its final picture presents more than once.
+
 ## Windows
 
 - Display modes are emulated by default in winemac, as the embed path already does: a game's mode
@@ -94,7 +98,12 @@ presenter so d3d9, d3d10 and d3d11 all have it. `tests/desktop_run.py` sets it.
 1. Probe in the presenter. Done: SomeoneIsWorking/dxmt 05047f42; Tacklebox (D3D11) frame 240 shows
    its publisher splash through `tests/desktop_run.py`.
 2. d3d9: textures, fixed-function pipeline, blend and other states, locks and copies; a test
-   program per feature with known pixels.
+   program per feature with known pixels. Done: SomeoneIsWorking/dxmt 76a1f937;
+   `tests/d3d9/d3d9_fixed_function.c` (in the fork) passes all 23 checks through
+   `tests/desktop_run.py --exe` (textures, blending, viewport, depth, ColorFill and StretchRect,
+   UpdateTexture, triangle fans, state blocks, a directional light, alpha test, a lock between draws,
+   DXT1, L8, texture factor, scissored Clear), and the probe frame shows the grid. Shaders still
+   accept only null.
 3. dxwrapper fork builds `ddraw.dll` in CI; Zuma's Revenge passes its 3D test (`Test3D`
    `FailureReason` empty) and its title screen shows in a probe frame.
 4. Pixel shaders 1.x-2.0, then vertex shaders.
