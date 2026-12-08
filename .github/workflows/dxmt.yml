@@ -1,5 +1,5 @@
-# DXMT (3Shain/dxmt, D3D10/11 on Metal) built on GitHub's macOS runners, which have full Xcode with
-# the `metal` compiler; this Mac has only the Command Line Tools. Setup jobs follow DXMT's own CI at
+# DXMT (3Shain/dxmt, D3D10/11 on Metal) built on GitHub's macOS runners, which set up and cache what
+# its build needs besides Xcode (its own LLVM 15 build is hours and several GB). Setup jobs follow DXMT's own CI at
 # the pinned commit: Wine headers from 3Shain's Wine 8.16 build, LLVM 15 for Darwin x86_64 (cached),
 # mingw-w64 for the PE side. Both builds run in one job and the result is published as a release
 # asset (dxmt-<short sha>.tar.gz with SHA256SUMS inside), not an Actions artifact: the account's
