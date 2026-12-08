@@ -2,13 +2,16 @@
 # Build DXMT (D3D9/10/11 on Metal) on this Mac from a checkout of the fork, d3d9 front end included,
 # against the runner's own Wine build (build/wine: winecrt0, ntdll, dbghelp, winebuild, winemac.so).
 # LLVM 15.0.7 for x86_64 Darwin (DXMT's shader compiler links it) is built once from the llvmorg-15.0.7
-# tag into build/toolchains/llvm-15.0.7-x86_64, with the settings of .github/workflows/dxmt.yml.
+# tag into build/toolchains/llvm-15.0.7-x86_64, with the settings of DXMT's own CI.
 # The result is dist/dxmt-dl/dxmt-local-<short sha>[-dirty], laid out like the CI release, for
-# scripts/add-dxmt.sh <runner> <that dir>. Needs Xcode, mingw-w64, cmake, ninja and uv.
-# Usage: scripts/build-dxmt.sh <dxmt-checkout>
+# scripts/add-dxmt.sh <runner> <that dir>. With --record the checkout must be clean and its commit
+# pushed, and the build is recorded in dxmt/BUILD as the runner's DXMT (add-dxmt.sh's default).
+# Needs Xcode, mingw-w64, cmake, ninja and uv.
+# Usage: scripts/build-dxmt.sh [--record] <dxmt-checkout>
 set -eu
-case "${1:-}" in -h|--help|"") sed -n 2,8p "$0" | sed 's/^# //'; exit 0;; esac
+case "${1:-}" in -h|--help|"") sed -n 2,10p "$0" | sed 's/^# //'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
+RECORD=; [ "$1" != --record ] || { RECORD=1; shift; }
 SRC=$(cd "$1" && pwd)
 LLVM_TAG=llvmorg-15.0.7
 LLVM_COMMIT=8dfdcc7b7bf66834a761bd8de445840ef68e4d1a
@@ -49,6 +52,10 @@ sha=$(git -C "$SRC" rev-parse HEAD)
 repo=$(git -C "$SRC" remote get-url origin | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')
 name=dxmt-local-$(echo "$sha" | cut -c1-7)
 [ -z "$(git -C "$SRC" status --porcelain --untracked-files=no)" ] || name=$name-dirty
+if [ -n "$RECORD" ]; then
+  [ "${name%-dirty}" = "$name" ] || { echo "$SRC has local changes; --record builds only a commit" >&2; exit 1; }
+  [ -n "$(git -C "$SRC" branch -r --contains "$sha")" ] || { echo "$sha isn't pushed; --record builds only a pushed commit" >&2; exit 1; }
+fi
 O=$BUILD_ROOT/build/dxmt
 OPTS=(-Denable_d3d9=true -Dwine_build_path="$WINE_BUILD" --buildtype release --prefix "$O/install" --strip)
 cd "$SRC"
@@ -65,3 +72,14 @@ cp -R "$O/install/." "$D/"
 echo "$repo $sha$([ "${name%-dirty}" = "$name" ] || echo " with local changes")" > "$D/SOURCE"
 (cd "$D" && find . -type f ! -name SHA256SUMS | sort | xargs shasum -a 256 > SHA256SUMS)
 echo "built $D"
+if [ -n "$RECORD" ]; then
+  {
+    echo "# DXMT build in use (scripts/build-dxmt.sh --record on this Mac; scripts/add-dxmt.sh installs it)"
+    echo "source: $repo $sha"
+    echo "build: $name"
+    echo
+    echo "# SHA256SUMS of the build"
+    cat "$D/SHA256SUMS"
+  } > "$ROOT/dxmt/BUILD"
+  echo "recorded $name in dxmt/BUILD"
+fi
