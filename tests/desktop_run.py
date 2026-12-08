@@ -18,6 +18,9 @@ its prefix, once --frames frames are saved, after --seconds, or when the program
 OUT: game.log (fumarole, Wine and program output) and frames/*.ppm; for --exe the end of game.log is
 printed too.
 
+fumarole's stop ends every game in its shared prefix, so a Steam run first waits while a Wine session
+is live there (a game the user started) and never stops it.
+
 Exits 0 if at least one frame was saved.
 """
 import argparse, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, threading, time
@@ -53,6 +56,30 @@ def serve_embed(srv, width, height):
         threading.Thread(target=client, args=(conn,), daemon=True).start()
 
 
+def prefix_session_live(prefix):
+    """True while a wineserver serves PREFIX: Wine's socket for it, named by the folder's device and inode, accepts."""
+    st = os.stat(prefix)
+    sock_path = f"/tmp/.wine-{os.getuid()}/server-{st.st_dev:x}-{st.st_ino:x}/socket"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        try:
+            s.connect(sock_path)
+        except OSError:
+            return False
+    return True
+
+
+def wait_for_shared_prefix():
+    """Waits until no Wine session runs in fumarole's shared prefix, since its stop would end that game too."""
+    data = os.environ.get("FUMAROLE_DATA_DIR") or str(pathlib.Path.home() / "Library/Application Support/fumarole")
+    prefix = pathlib.Path(data) / "prefix"
+    if not prefix.is_dir():
+        return
+    if prefix_session_live(prefix):
+        print(f"waiting: a Wine session is running in {prefix}", flush=True)
+        while prefix_session_live(prefix):
+            time.sleep(5)
+
+
 def main():
     if os.environ.get("DESKTOP_RUN_WINE") and not (len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help")):
         wrap()
@@ -72,6 +99,8 @@ def main():
     if bool(a.appid) == bool(a.exe):
         ap.error("give either APPID or --exe")
     width, height = (int(v) for v in a.size.split("x"))
+    if a.appid:
+        wait_for_shared_prefix()
 
     if a.out:
         out = pathlib.Path(a.out).resolve()
