@@ -37,6 +37,36 @@ drawing through the same Metal core (renderer, command stream, fixed-function sh
 through d3d9's COM interfaces. dxwrapper stays in the runner only until DXMT's ddraw shows Zuma's
 title, then it leaves the runner, the packaging and the licences.
 
+How it fits in the fork:
+
+- `src/d3d9` splits into a static `d3d9_core` (everything but the DLL entry points) and `d3d9.dll`
+  (`d3d9_main.cpp`, its exports and log). `src/ddraw` builds `ddraw.dll` on the same `d3d9_core`.
+- The DirectDraw object owns one core device (`MTLD3D9Device`), made when the cooperative level
+  names a window. Display modes go through `D3D9Display`, as for a full-screen d3d9 device.
+- A DirectDraw surface is a core surface: the primary (and its flip chain) is the core swap chain's
+  back buffer, presented on `Flip` or on a `Blt` to the primary (in the clipper's window when
+  windowed); offscreen plain surfaces, textures (`DDSCAPS_TEXTURE`, mip chains) and z-buffers are
+  core surfaces and textures. Locks, `Blt`/`BltFast` (fills, copies, stretches, source colour keys),
+  `GetDC`, palettes and clippers are the ddraw front end's own, on the core's copy and fill paths.
+- The Direct3D 7 device drives the core device directly: render and texture stage states,
+  transforms, lights and material, FVF draws (`DrawPrimitive`, `DrawIndexedPrimitive`, vertex
+  buffers), `Clear`, scenes. Direct3D 1-3 (execute buffers, viewports, material and light handles)
+  come after, on the same device.
+- Each versioned COM interface (`IDirectDraw` 1/2/4/7, `IDirectDrawSurface` 1/2/3/4/7, `IDirect3D`
+  1/2/3/7, `IDirect3DDevice` 1/2/3/7, `IDirect3DTexture` 1/2) is a thin adapter over one object.
+
+Order, each step proved by a test program with known pixels in `tests/ddraw/` of the fork, run
+through `tests/desktop_run.py --exe`:
+
+1. `ddraw.dll` builds; `DirectDrawCreate`/`Ex`, caps, display modes, cooperative level,
+   enumeration, `GetDeviceIdentifier`.
+2. Surfaces: primary with a back buffer and `Flip`, windowed primary with a clipper, offscreen plain
+   surfaces, `Lock`/`Unlock`, `Blt` and `BltFast`, colour keys, `GetDC`, palettes.
+3. Direct3D 7: device on a 3D surface, z-buffer, textures, states, FVF draws; PopCap's Test3D quads
+   read back right.
+4. Zuma's Test3D and title through DXMT's ddraw; dxwrapper leaves the runner.
+5. Direct3D 1-3.
+
 # Design
 
 ## Layers
