@@ -149,6 +149,11 @@ process's last present isn't saved (2026-12-08, `d3d9_fixed_function.c` presents
 
 ## Milestones (each proved with a frame from the probe or a test program's known pixels)
 
+The user, 2026-12-08 on the Mac, after this session was stopped by accident: "[quote removed]"
+
+In this list those are milestones 5, 6 and 7, after
+DXMT's own ddraw (4), which was in progress.
+
 1. Probe in the presenter. Done: SomeoneIsWorking/dxmt 05047f42; Tacklebox (D3D11) frame 240 shows
    its publisher splash through `tests/desktop_run.py`.
 2. d3d9: textures, fixed-function pipeline, blend and other states, locks and copies; a test
