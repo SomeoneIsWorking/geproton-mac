@@ -214,9 +214,9 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
   `lib/wine/x86_64-unix` (Mach-O); `lib/*.dylib` (gnutls, nettle, gmp, freetype).
 - Use: `WINEPREFIX=<prefix> <runner>/bin/wine <exe>`. New WoW64, so 32-bit games need nothing
   extra; set `WINEDLLOVERRIDES="mscoree,mshtml="` on a fresh prefix to skip the Mono/Gecko
-  dialogs. Graphics: D3D10/11 through DXMT on Metal (`d3d11`, `d3d10core`, `dxgi`, `winemetal`; the
-  file `DXMT` names the build, and wined3d's versions are kept in `lib/wine/wined3d/`); D3D9 and
-  older through wined3d over OpenGL. Vulkan 1.3 through MoltenVK 1.4.2 (`lib/libMoltenVK.dylib`,
+  dialogs. Graphics: DirectDraw and D3D9/10/11 through DXMT on Metal (`ddraw`, `d3d9`, `d3d11`,
+  `d3d10core`, `dxgi`, `winemetal`; the file `DXMT` names the build, and wined3d's versions are kept
+  in `lib/wine/wined3d/`); D3D8 through wined3d over OpenGL. Vulkan 1.3 through MoltenVK 1.4.2 (`lib/libMoltenVK.dylib`,
   license in `share/licenses/`) for games that use Vulkan directly. No DXVK (see Graphics plan).
 
 ### DXMT's logs
@@ -272,25 +272,17 @@ Run one with `build/wine/wine tests/build/<name>32.exe`; each prints `ok:` or `F
 
 ## Graphics plan
 
-DXMT is built in CI: `.github/workflows/dxmt.yml` on GitHub's macOS runners, pinned to a commit of
-a DXMT repo (`dxmt_repo`, `dxmt_ref`; `d3d9=true` adds the d3d9 front end). It publishes
-`dxmt-<name>.tar.gz` (the DLLs, `winemetal.so`, `SOURCE` and `SHA256SUMS`) as a release asset
-rather than an Actions artifact, because the account's artifact storage is shared with other repos
-and was full. `scripts/record-release.sh dxmt <release>` records a build as the one in use in `dxmt/BUILD`
-(source, run id and sums). `scripts/add-dxmt.sh` fetches that release, checks it against
-`dxmt/BUILD` and puts it into a runner (`--remove` puts wined3d back); `package-runner.sh` calls it.
-While working on DXMT, `scripts/build-dxmt.sh <checkout>` builds it on this Mac instead, against the
-runner's own Wine build and an LLVM 15 it builds once into `build/toolchains/`, and leaves
-`dist/dxmt-dl/dxmt-local-<sha>` for `scripts/add-dxmt.sh <runner> <dir>`. It needs Xcode's Metal
-toolchain (`xcodebuild -downloadComponent MetalToolchain`).
-dxwrapper goes the same way: `.github/workflows/dxwrapper.yml` builds the fork with MSBuild on a
-Windows runner and publishes `dxwrapper-<sha>.tar.gz`, `scripts/record-release.sh dxwrapper <release>`
-records it in `dxwrapper/BUILD`, and `scripts/add-dxwrapper.sh` installs it as the runner's 32-bit
-`ddraw.dll` (Wine's is kept in `lib/wine/wined3d/i386-windows/`).
+DXMT is built on this Mac: `scripts/build-dxmt.sh <checkout>` builds a checkout of the fork against
+the runner's own Wine build and an LLVM 15 it builds once into `build/toolchains/`, and leaves
+`dist/dxmt-dl/dxmt-local-<sha>` (the DLLs, `winemetal.so`, `SOURCE` and `SHA256SUMS`) for
+`scripts/add-dxmt.sh <runner> <dir>`. It needs Xcode's Metal toolchain
+(`xcodebuild -downloadComponent MetalToolchain`). `--record` builds only a clean, pushed commit and
+records it in `dxmt/BUILD` (source and sums) as the runner's DXMT. `scripts/add-dxmt.sh <runner>`
+installs that build after checking it against `dxmt/BUILD` (`--remove` puts wined3d back);
+`package-runner.sh` calls it.
 
-D3D9, D3D10 and D3D11 run on Metal through DXMT, from the user's fork SomeoneIsWorking/dxmt (branch
-`d3d9`), which adds a d3d9 front end. DirectDraw runs on that d3d9 through the user's dxwrapper fork
-(SomeoneIsWorking/dxwrapper, branch `geproton-mac/v1.9.8700.25`), which defaults to its Dd7to9 mode. The design and milestones are in `docs/plans/d3d9-metal.md`. Vulkan runs through MoltenVK.
+DirectDraw, D3D9, D3D10 and D3D11 run on Metal through DXMT, from the user's fork
+SomeoneIsWorking/dxmt (branch `d3d9`), which adds d3d9 and ddraw front ends. The design and milestones are in `docs/plans/d3d9-metal.md`. Vulkan runs through MoltenVK.
 DXVK doesn't run on MoltenVK: DXVK 3.1.1 turns the device down with "[quote removed]"
 (measured 2026-11-19 with `tests/d3d9_device.c`), because Metal
 has no geometry shaders and DXVK requires them for every API.

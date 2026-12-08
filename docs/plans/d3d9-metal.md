@@ -173,8 +173,12 @@ DXMT's own ddraw (4), which was in progress.
    (`stub CreatePixelShader`) and draws its title without it. The top 33 rows of its 800x600 back
    buffer are black, the size of winemac's menu-bar offset (milestone 5).
 4. DXMT's own `ddraw.dll` (see "[quote removed]"): Zuma's Test3D and title screen in a
-   probe frame with no dxwrapper in the runner; then dxwrapper is removed. DirectDraw surfaces done
-   (steps 1-2 above). Direct3D 7 done (SomeoneIsWorking/dxmt 168b45a, `tests/ddraw/ddraw_d3d7.c`).
+   probe frame with no dxwrapper in the runner; then dxwrapper is removed. Done 2026-12-08: through
+   `tests/desktop_run.py 3620` with dxmt 70c3873 and Wine b5b0967, present 900 shows the title
+   screen ("[quote removed]") at full 800x600; dxwrapper, its workflow and DXMT's CI build left
+   the repo, and the runner's DXMT is the local build recorded in `dxmt/BUILD`. The game drew it on
+   its software DirectDraw path (Blt and Flip, no Direct3D device); its 3D path is still to be seen.
+   DirectDraw surfaces done (steps 1-2 above). Direct3D 7 done (SomeoneIsWorking/dxmt 168b45a, `tests/ddraw/ddraw_d3d7.c`).
    Every failed ddraw call is logged, and every call with `DXMT_LOG_LEVEL=trace` (dxmt b7bfcd8).
    d3d9 takes 16-bit full-screen modes, emulated on the 32-bit display, as Windows does
    (dxmt 70c3873, `tests/d3d9/d3d9_fullscreen.c 16`): Zuma's 3D path asks
