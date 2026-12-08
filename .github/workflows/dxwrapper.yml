@@ -1,0 +1,82 @@
+# dxwrapper (DirectDraw/Direct3D 1-7 on Direct3D 9, zlib licence) built from the user's fork on
+# GitHub's Windows runners with MSBuild, the project's own build (upstream's CI does the same). The
+# geproton-mac branch defaults to Dd7to9 when built with GEPROTON_MAC, passed here through cl.exe's
+# CL variable. dxwrapper is 32-bit only. Published as a release asset dxwrapper-<short sha>.tar.gz
+# (dxwrapper.dll, License.txt, SOURCE, SHA256SUMS); scripts/record-dxwrapper.sh records one in
+# dxwrapper/BUILD and scripts/add-dxwrapper.sh installs it into a runner as ddraw.dll.
+name: dxwrapper
+
+on:
+  workflow_dispatch:
+    inputs:
+      dxwrapper_repo:
+        description: dxwrapper repository to build
+        default: SomeoneIsWorking/dxwrapper
+      dxwrapper_ref:
+        description: Full 40-character commit to build
+        required: true
+
+concurrency:
+  group: dxwrapper
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  UseMultiToolTask: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.dxwrapper_repo }}
+          ref: ${{ inputs.dxwrapper_ref }}
+          submodules: true
+
+      - name: Set up MSBuild
+        shell: pwsh
+        run: |
+          $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+            -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe
+          if (-not $msbuild) { throw "MSBuild not found." }
+          Add-Content $env:GITHUB_PATH (Split-Path $msbuild)
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $env:CL = "/DGEPROTON_MAC"
+          msbuild dxwrapper.sln /m /p:Configuration=Release /p:Platform=Win32
+          if ($LASTEXITCODE -ne 0) { throw "msbuild failed" }
+
+      - name: Package
+        shell: bash
+        run: |
+          sha=$(git rev-parse HEAD)
+          short=$(echo "$sha" | cut -c1-7)
+          echo "SHORT=$short" >> "$GITHUB_ENV"
+          echo "DXW_SHA=$sha" >> "$GITHUB_ENV"
+          d="dxwrapper-$short"
+          mkdir -p "$d"
+          cp bin/Release/dxwrapper.dll License.txt "$d/"
+          echo "${{ inputs.dxwrapper_repo }} $sha" > "$d/SOURCE"
+          (cd "$d" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS)
+          cat "$d/SHA256SUMS"
+          tar -czf "$d.tar.gz" "$d"
+          sha256sum "$d.tar.gz"
+
+      - name: Publish release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="dxwrapper-$SHORT"
+          notes="dxwrapper ${{ inputs.dxwrapper_repo }}@$DXW_SHA, run ${{ github.run_id }}"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$tag.tar.gz" --clobber -R "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --notes "$notes" -R "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" "$tag.tar.gz" --title "$tag" --notes "$notes" --latest=false -R "$GITHUB_REPOSITORY"
+          fi
