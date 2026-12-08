@@ -9,10 +9,12 @@ R=$1; L=$R/lib/wine
 [ -d "$L/x86_64-windows" ] || { echo "not a runner: $R" >&2; exit 1; }
 DLLS="d3d11 d3d10core dxgi d3d9"
 if [ "${2:-}" = --remove ]; then
+  # dxwrapper's ddraw runs on DXMT's d3d9, so it goes first
+  "$ROOT/scripts/add-dxwrapper.sh" "$R" --remove
   for a in x86_64-windows i386-windows; do for d in $DLLS; do
     [ -f "$L/wined3d/$a/$d.dll" ] && mv -f "$L/wined3d/$a/$d.dll" "$L/$a/$d.dll"; done
     rm -f "$L/$a/winemetal.dll"; done
-  rm -f "$L/x86_64-unix/winemetal.so" "$R/DXMT"; rm -rf "$L/wined3d"; echo "DXMT removed from $R"; exit 0
+  rm -f "$L/x86_64-unix/winemetal.so" "$R/DXMT"; rm -rf "$L/wined3d"; touch "$R/share/wine/wine.inf"; echo "DXMT removed from $R"; exit 0
 fi
 rel=$(sed -n 's/^release: //p' "$ROOT/dxmt/BUILD")
 D=${2:-$BUILD_ROOT/dist/dxmt-dl/${rel}}
@@ -39,4 +41,6 @@ for a in x86_64-windows i386-windows; do
 done
 cp -f "$D/x86_64-unix/winemetal.so" "$L/x86_64-unix/winemetal.so"
 cp -f "$D/SOURCE" "$R/DXMT"
+# a newer wine.inf makes Wine update the system DLLs of prefixes made before this change
+touch "$R/share/wine/wine.inf"
 echo "DXMT $(cat "$D/SOURCE") added to $R"

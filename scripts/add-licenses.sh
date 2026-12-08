@@ -7,9 +7,11 @@ case "${1:-}" in -h|--help|"") sed -n 2,3p "$0" | sed 's/^# //'; exit 0;; esac
 L=$1/share/licenses; mkdir -p "$L"
 W=$BUILD_ROOT/src/wine; S=$BUILD_ROOT/build/deps-src
 wine_sha=$(sed -n 's/^sha: //p' "$ROOT/wine.pin")
-dxmt_sha=$(sed -n 's/^source: 3Shain\/dxmt //p' "$ROOT/dxmt/BUILD")
+read -r dxmt_repo dxmt_sha <<<"$(sed -n 's/^source: //p' "$ROOT/dxmt/BUILD")"
+read -r dxw_repo dxw_sha <<<"$(sed -n 's/^source: //p' "$ROOT/dxwrapper/BUILD")"
 cp "$W/LICENSE" "$L/Wine-LICENSE.txt"; cp "$W/COPYING.LIB" "$L/Wine-LGPL-2.1.txt"
-gh api "repos/3Shain/dxmt/contents/LICENSE?ref=$dxmt_sha" -H 'Accept: application/vnd.github.raw' > "$L/DXMT-LICENSE.txt"
+gh api "repos/$dxmt_repo/contents/LICENSE?ref=$dxmt_sha" -H 'Accept: application/vnd.github.raw' > "$L/DXMT-LICENSE.txt"
+[ ! -f "$1/DXWRAPPER" ] || gh api "repos/$dxw_repo/contents/License.txt?ref=$dxw_sha" -H 'Accept: application/vnd.github.raw' > "$L/dxwrapper-License.txt"
 gh api "repos/llvm/llvm-project/contents/llvm/LICENSE.TXT?ref=llvmorg-15.0.7" -H 'Accept: application/vnd.github.raw' > "$L/LLVM-LICENSE.txt"
 for f in COPYING COPYING.LESSERv3 COPYINGv2; do cp "$S/gmp-6.3.0/$f" "$L/gmp-$f.txt"; done
 for f in COPYING.LESSERv3 COPYINGv2; do cp "$S/nettle-3.10.1/$f" "$L/nettle-$f.txt"; done
@@ -23,7 +25,8 @@ cat > "$L/SOURCES.md" <<SOURCES
 | Part | Licence | Source |
 |---|---|---|
 | Wine (GE-Proton11-12's, plus the macOS layer) | LGPL-2.1-or-later | https://github.com/SomeoneIsWorking/wine/tree/$wine_sha |
-| DXMT (d3d11, d3d10core, dxgi, winemetal) | LGPL-2.1-or-later | https://github.com/3Shain/dxmt/tree/$dxmt_sha |
+| DXMT (d3d11, d3d10core, dxgi, d3d9, winemetal) | LGPL-2.1-or-later | https://github.com/$dxmt_repo/tree/$dxmt_sha |
+$([ ! -f "$1/DXWRAPPER" ] || echo "| dxwrapper, altered (32-bit ddraw.dll) | zlib | https://github.com/$dxw_repo/tree/$dxw_sha |")
 | LLVM 15.0.7 (linked into winemetal.so) | Apache-2.0 with LLVM exception | https://github.com/llvm/llvm-project/tree/llvmorg-15.0.7 |
 | GnuTLS 3.8.9 | LGPL-2.1-or-later | https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.9.tar.xz |
 | Nettle 3.10.1 | LGPL-3.0-or-later or GPL-2.0-or-later | https://ftp.gnu.org/gnu/nettle/nettle-3.10.1.tar.gz |

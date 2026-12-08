@@ -1,34 +1,34 @@
-# DXMT build in use (from .github/workflows/dxmt.yml with d3d9=true, recorded by scripts/record-dxmt.sh)
-source: SomeoneIsWorking/dxmt 76a1f93720eb4f89802752fdd8f26a4f87adfdd9
-run: 48092979799
-release: dxmt-SomeoneIsWorking-76a1f93-d3d9
-fetch: gh release download dxmt-SomeoneIsWorking-76a1f93-d3d9 -D dist/dxmt-dl
-sha256 dxmt-SomeoneIsWorking-76a1f93-d3d9.tar.gz: c8e9af95b8dde1a42f829bf8155996755355ea26ee29aab170e9086f6c8b86f2
+# dxmt build in use (from .github/workflows/dxmt.yml with d3d9=true, recorded by scripts/record-release.sh)
+source: SomeoneIsWorking/dxmt 741bd4b082e953225b360d846ff6480908396fc0
+run: 48113360844
+release: dxmt-SomeoneIsWorking-741bd4b-d3d9
+fetch: gh release download dxmt-SomeoneIsWorking-741bd4b-d3d9 -D dist/dxmt-dl
+sha256 dxmt-SomeoneIsWorking-741bd4b-d3d9.tar.gz: 4a25d9a54c12ef6791126584515f21143a3be812521cdc5868d0389fd3fada05
 
 # SHA256SUMS inside the tarball
-b7363ba9ae771eb90cd06657057035ff3fc22e5b144c73a296b197085f30e756  ./i386-windows/d3d10core.dll
-673ce76575339e9427df722f0b14ad3a6569ce5869ffea27634de5fb47c22de1  ./i386-windows/d3d10core.dll.a
-afcfc8faa1f65eb9c381ba4fdb100c79fa1061cd4eecdf911019d1729a83c005  ./i386-windows/d3d11.dll
-dc8a9ebc563e8fdb00649683f213844b9ce86c4bd20635c785067ee631c915f4  ./i386-windows/d3d11.dll.a
-69846c313876154c512460ca24985c9bfee785ed527bba7fc857a789a010e53a  ./i386-windows/d3d9.dll
-12a5cea41129fac99fc36f6956e2b15c799d1ba6036949bc4d9c192646add9d0  ./i386-windows/d3d9.dll.a
-4a201463138d8f783a3f4dec8f30a824569250a5fdf41d92037fd74bca69e362  ./i386-windows/dxgi.dll
-8f4b9e50957f1be1429ed19d59e4d5700d35b0dfcbe8225d7acec0eca95ba82a  ./i386-windows/dxgi.dll.a
-ba3bef42f2c80276ec8e60e9ab9669dae88298d07c60ddd93c21daff47427cb8  ./i386-windows/winemetal.dll
-37a45636d5c2c9144c67240e7b74277a2c171c9717a3bfa769cf55e55a2c6e62  ./i386-windows/winemetal.dll.a
-43c1ea1afe8c3f322a6d76d27e5591c71ea527ace9ea5f7de7bfde7875821b3b  ./SOURCE
+9d0c02ee1e8ce4584a0e17ff64ef88986f1902847a648fff1a827ccc7465e733  ./i386-windows/d3d10core.dll
+2bbd701df11c23d33786edbf0f8640c8fdd21ad057b0cbf49efcf7e0605e013a  ./i386-windows/d3d10core.dll.a
+f402dacd3c9488280e9919b3087c99d48ca27cc81aa68cd21c81107bad02738e  ./i386-windows/d3d11.dll
+66ce633fcf9096e0b1f19fe85775beb97b41cf8fb129b4bbd3cd4cd17d5248b7  ./i386-windows/d3d11.dll.a
+85bcce6002b64bc0a986b2f92f16ecf332dae0fb4ec347a6b138718fe2cb0b68  ./i386-windows/d3d9.dll
+aa90f5ee8a55ad83eee7858123154468df15030bbee497b91a6046176cb9ffad  ./i386-windows/d3d9.dll.a
+9dd67b07d9d11fa998c6b5c09c6e78049af198efbbe2606dc8ed76f39d0ac1af  ./i386-windows/dxgi.dll
+708c9ccb405c805670d87ad3e8cc0f48f1cd9704cf0f0bb425408365efdfc037  ./i386-windows/dxgi.dll.a
+3cdb7f47ad6d18601be1b4605d7a5e71b805e27ab38bb7480759bce3888162b9  ./i386-windows/winemetal.dll
+6dc9b7e6e68f55e7cd6ddd6e88fe1009720e1f8b60763ab7be46b185d59c84c5  ./i386-windows/winemetal.dll.a
+e9963fa63fc97935f74d984d3251088d1ff49f80e2883ac3e1806fcaef94ba67  ./SOURCE
 46981900f3b7eb7de255a4d871ea8b7392b7bc35babbb56032156c175e3d7cca  ./x86_64-unix/winemetal.so
-4c709cb819e8063311f158e6681a56a40bacdc6a8b2dd1ad1a30af2f0bdb70ad  ./x86_64-windows/d3d10core.dll
-15566b47fe48d8d26815aa2c2592d34043bc667b87835cde69afe499f34521ac  ./x86_64-windows/d3d10core.dll.a
-0156164440fb6ad883e9c3d1f4bbcdb3cb10ea8d4a8e551fa9872b87a06c8c00  ./x86_64-windows/d3d11.dll
-afbdc47b2f45fa6eb3d67541380425773636ede866b78ba8000a4e4e27ace6f3  ./x86_64-windows/d3d11.dll.a
-16b8239c695454c05dcaff203f70d42a001464890f612a137144ac78fca5dc2b  ./x86_64-windows/d3d9.dll
-c029cae9aca59c4c79a7c51c80afca5f64c8f1cb5d37aad7f539d8025e382d96  ./x86_64-windows/d3d9.dll.a
-419f0d352507aaab0c5cfc3ac73b4537c7ac40c7e3199684eeb72a95bc4dda80  ./x86_64-windows/dxgi.dll
-172a6f77d8b9f72e3f4ced4184532386c56e8ee653d6483ef89e8d1ea9731217  ./x86_64-windows/dxgi.dll.a
-7098fbe116bee8834d26e9dab6446efea566207c44c57a1facd0719ab95c51fc  ./x86_64-windows/nvapi64.dll
-311b18d55a91aea7fdd47ca1adc9cc3eb6dea7ea26c593ddac466bc81caa2c04  ./x86_64-windows/nvapi64.dll.a
-64e8c01c1030cbb548851cbf9a70977602e07f37aff8f2ca8c78c778114686f4  ./x86_64-windows/nvngx.dll
-53c6fa728b141bc10ca47f82e0a143b41c8c753f849c1e3bc94abcb589ed17f4  ./x86_64-windows/nvngx.dll.a
-f5480eee78958b726fc6c26a619adce971bb41350473d520c58d7af005af046e  ./x86_64-windows/winemetal.dll
-22c635960efd1542257b09245d4f2430cbfc5f7a5a1a9e2903889407f06c54a1  ./x86_64-windows/winemetal.dll.a
+6fe7f8ce145f30d19b8e0a171a075ef24e92a26d2020d060a8854a2b2bc506a6  ./x86_64-windows/d3d10core.dll
+ad7182093462cb9261e9317e4dea5bf5fbd6e87e5f28a1adc7287b1388c3769f  ./x86_64-windows/d3d10core.dll.a
+be0bf7e1557d9528c901b0c782bfc4b5de774dac44c96142ac2aab0b66f2381c  ./x86_64-windows/d3d11.dll
+f4495b3ab00b77a6353a19a3d9cb483f39e15d5b0d94b4e60674ac3a5b5057cc  ./x86_64-windows/d3d11.dll.a
+6b10356961313d2a51a7789ece252cdc3f0c2c83241783ee5f1d56f6fdba3010  ./x86_64-windows/d3d9.dll
+083dfb65bc32f37166f8bb2847c068888d6db38f7c9f189e19c36f1c3c0bb7f5  ./x86_64-windows/d3d9.dll.a
+24c7d77dc6c74ea17f80ebd9a349b6031d3bdbbee8dc899eb63ebdfb940a69f8  ./x86_64-windows/dxgi.dll
+c21806eed52e891a1a9a94f2de75d185b9f78e201cabd6ac6bf5f711187cffff  ./x86_64-windows/dxgi.dll.a
+06c7fd47c001ac2faf1276ad74246d61dfdb4a9f64d942fcf1730e3d7f9e06e3  ./x86_64-windows/nvapi64.dll
+6b22f6a0c8472b1ee3f9a1dfbd82c5b1b7b87c1c47606feb37807712edbf996b  ./x86_64-windows/nvapi64.dll.a
+5eaa6db5c502bc338126bcab384a713bd11f15bfd0fa5920a6fb6b71fd7d4da9  ./x86_64-windows/nvngx.dll
+55e4d591ae93b15a252ecf5230c5e0db5c341341e9ceb9a1eca87163a2e06cab  ./x86_64-windows/nvngx.dll.a
+328057f350c87b97006e8682c3c476a26c646d9496c05dbf8d9b5f2e32fe0a84  ./x86_64-windows/winemetal.dll
+f423f6751b68fb1898867131d74c11d8823d74940418b67a5b952d8db1ef1725  ./x86_64-windows/winemetal.dll.a
