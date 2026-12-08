@@ -20,5 +20,9 @@ The user, 2026-12-08 on the Mac: "[quote removed]"
   resizable, and its picture scales to the window's size.
 - The green button and macOS full screen (its own Space) work on it, and Cmd-Tab always leaves it.
 - It never captures the display.
+- The user refined this, 2026-12-08 on the Mac: "[quote removed]"
+. So answering a game's full-screen
+  request with macOS full screen (the green button's own path, a separate Space, no mode change, no
+  display capture) is allowed but optional.
 - The d3d9 Metal path presents into a resizable window from the start; DXMT's D3D10/11 games
   behave the same.

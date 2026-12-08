@@ -5,3 +5,4 @@ tests/build/
 tests/arm64/build/
 fna/launch/obj/
 fna/launch/bin/
+scratch/
