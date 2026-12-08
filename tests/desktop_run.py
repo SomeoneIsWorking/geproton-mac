@@ -20,7 +20,7 @@ printed too.
 
 Exits 0 if at least one frame was saved.
 """
-import argparse, json, os, pathlib, signal, socket, subprocess, sys, tempfile, threading, time
+import argparse, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNNER = pathlib.Path.home() / "Library/Application Support/Painted Wall/wine/runners/GE-Proton11-12-macos-x86_64"
@@ -84,7 +84,8 @@ def main():
     frames = out / "frames"
     frames.mkdir(exist_ok=True)
 
-    sock_dir = tempfile.mkdtemp(prefix="dr", dir=out)
+    # a socket path is capped at 104 bytes on macOS, so it lives in a short folder of its own, not in OUT
+    sock_dir = tempfile.mkdtemp(prefix="dr")
     sock_path = os.path.join(sock_dir, "s")
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(sock_path)
@@ -136,6 +137,7 @@ def main():
         except subprocess.TimeoutExpired:
             print(f"{what} pid {game.pid} still running 30 s after stopping it", flush=True)
     srv.close()
+    shutil.rmtree(sock_dir)
     saved = sorted(frames.glob("*.ppm"), key=os.path.getmtime)
     print(f"stopped: {reason} after {time.time() - start:.0f} s; {what} exit {game.returncode}", flush=True)
     lines = log.read_text(errors="replace").splitlines()
