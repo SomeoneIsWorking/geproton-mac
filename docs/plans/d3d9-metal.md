@@ -105,7 +105,16 @@ process's last present isn't saved (2026-12-08, `d3d9_fixed_function.c` presents
    DXT1, L8, texture factor, scissored Clear), and the probe frame shows the grid. Shaders still
    accept only null.
 3. dxwrapper fork builds `ddraw.dll` in CI; Zuma's Revenge passes its 3D test (`Test3D`
-   `FailureReason` empty) and its title screen shows in a probe frame.
+   `FailureReason` empty) and its title screen shows in a probe frame. Done 2026-12-08:
+   SomeoneIsWorking/dxwrapper 6f13cad (release `dxwrapper-6f13cad`) with dxmt 741bd4b; through
+   `tests/desktop_run.py 3620` Test3D records an empty `FailureReason` and no warning, and present
+   1260 shows the title screen ("Click to continue"). Upstream's Dd7to9 only chains onto a real
+   ddraw's procs, so as the runner's own `ddraw.dll` its exports stayed null and the game jumped to
+   0; the fork sets them directly, as upstream does for dinputto8. Zuma creates a pixel shader
+   (`stub CreatePixelShader`) and draws its title without it. The top 33 rows of its 800x600 back
+   buffer are black, the size of winemac's menu-bar offset (milestone 5).
 4. Pixel shaders 1.x-2.0, then vertex shaders.
-5. Window behaviour above.
+5. Window behaviour above. Seen 2026-12-08 with `tests/d3d9/d3d9_fullscreen.c` in the virtual
+   desktop: d3d9 places its full-screen popup at (0,0) and winemac puts it at (0,33), below the
+   macOS menu bar.
 6. Runner release with both DLLs.
