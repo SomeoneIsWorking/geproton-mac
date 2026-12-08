@@ -27,6 +27,16 @@ The user, 2026-12-08 on the Mac: "[quote removed]"
 - The d3d9 Metal path presents into a resizable window from the start; DXMT's D3D10/11 games
   behave the same.
 
+# DirectDraw in DXMT itself, no dxwrapper
+
+The user, 2026-12-08 on the Mac, after Zuma's title showed through dxwrapper: "[quote removed]"
+.
+
+So DirectDraw 1-7 and Direct3D 1-7 become a `ddraw` front end in the DXMT fork, beside its d3d9,
+drawing through the same Metal core (renderer, command stream, fixed-function shaders) rather than
+through d3d9's COM interfaces. dxwrapper stays in the runner only until DXMT's ddraw shows Zuma's
+title, then it leaves the runner, the packaging and the licences.
+
 # Design
 
 ## Layers
@@ -113,8 +123,10 @@ process's last present isn't saved (2026-12-08, `d3d9_fixed_function.c` presents
    0; the fork sets them directly, as upstream does for dinputto8. Zuma creates a pixel shader
    (`stub CreatePixelShader`) and draws its title without it. The top 33 rows of its 800x600 back
    buffer are black, the size of winemac's menu-bar offset (milestone 5).
-4. Pixel shaders 1.x-2.0, then vertex shaders.
-5. Window behaviour above. Seen 2026-12-08 with `tests/d3d9/d3d9_fullscreen.c` in the virtual
+4. DXMT's own `ddraw.dll` (see "DirectDraw in DXMT itself"): Zuma's Test3D and title screen in a
+   probe frame with no dxwrapper in the runner; then dxwrapper is removed.
+5. Pixel shaders 1.x-2.0, then vertex shaders.
+6. Window behaviour above. Seen 2026-12-08 with `tests/d3d9/d3d9_fullscreen.c` in the virtual
    desktop: d3d9 places its full-screen popup at (0,0) and winemac puts it at (0,33), below the
    macOS menu bar.
-6. Runner release with both DLLs.
+7. Runner release with DXMT's d3d9 and ddraw.
