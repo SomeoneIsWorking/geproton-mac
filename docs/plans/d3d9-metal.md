@@ -41,13 +41,18 @@ How it fits in the fork:
 
 - `src/d3d9` splits into a static `d3d9_core` (everything but the DLL entry points) and `d3d9.dll`
   (`d3d9_main.cpp`, its exports and log). `src/ddraw` builds `ddraw.dll` on the same `d3d9_core`.
-- The DirectDraw object owns one core device (`MTLD3D9Device`), made when the cooperative level
-  names a window. Display modes go through `D3D9Display`, as for a full-screen d3d9 device.
-- A DirectDraw surface is a core surface: the primary (and its flip chain) is the core swap chain's
-  back buffer, presented on `Flip` or on a `Blt` to the primary (in the clipper's window when
-  windowed); offscreen plain surfaces, textures (`DDSCAPS_TEXTURE`, mip chains) and z-buffers are
-  core surfaces and textures. Locks, `Blt`/`BltFast` (fills, copies, stretches, source colour keys),
-  `GetDC`, palettes and clippers are the ddraw front end's own, on the core's copy and fill paths.
+- The DirectDraw object owns one core device (`MTLD3D9Device`), made with the first surface on a
+  hidden window of its own. Display modes go through `D3D9Display` (`setMode`, `cover`,
+  `restore`): the display always changes at 32 bits per pixel and the 8 or 16 asked for is what
+  ddraw reports and what its surfaces hold.
+- Every DirectDraw surface is a core surface, the primary and its flip chain included; a texture's
+  mip chain is one core texture whose levels back the mip surfaces. `Flip` rotates the core
+  surfaces along the chain. The primary is shown by copying it into a core swap chain made on the
+  target window (the clipper's window when windowed, showing the part of the primary under its
+  client area) on `Flip` or on a `Blt` to the primary. An 8-bit primary lives in system memory and
+  turns into colours through its palette on the way. Locks, `Blt`/`BltFast` (GPU copies and
+  stretches, colour and depth fills, a CPU path for colour keys and mirroring), `GetDC`, palettes
+  and clippers are the ddraw front end's own.
 - The Direct3D 7 device drives the core device directly: render and texture stage states,
   transforms, lights and material, FVF draws (`DrawPrimitive`, `DrawIndexedPrimitive`, vertex
   buffers), `Clear`, scenes. Direct3D 1-3 (execute buffers, viewports, material and light handles)
@@ -66,6 +71,15 @@ through `tests/desktop_run.py --exe`:
    read back right.
 4. Zuma's Test3D and title through DXMT's ddraw; dxwrapper leaves the runner.
 5. Direct3D 1-3.
+
+Steps 1 and 2 done 2026-12-08, SomeoneIsWorking/dxmt 8951904 built here with
+`scripts/build-dxmt.sh`: `tests/ddraw/ddraw_surfaces.c` reports "driver dxmt" and passes its three
+cases through `tests/desktop_run.py --exe`, with the probe frames showing the expected pictures. In
+`windowed`, a Lock-filled surface is stretched and copied with `Blt`/`BltFast` and colour-filled,
+and the window shows it red and blue through a clipped primary. In `flip16` (640x480x16), colour
+fills and a source-colour-keyed `BltFast` go into the back buffer and get flipped. In `flip8`, four
+palette bands are written through `Lock` and flipped. Not covered by a test yet: `GetDC` and
+`EnumDisplayModes`.
 
 # Design
 
@@ -154,7 +168,8 @@ process's last present isn't saved (2026-12-08, `d3d9_fixed_function.c` presents
    (`stub CreatePixelShader`) and draws its title without it. The top 33 rows of its 800x600 back
    buffer are black, the size of winemac's menu-bar offset (milestone 5).
 4. DXMT's own `ddraw.dll` (see "DirectDraw in DXMT itself"): Zuma's Test3D and title screen in a
-   probe frame with no dxwrapper in the runner; then dxwrapper is removed.
+   probe frame with no dxwrapper in the runner; then dxwrapper is removed. DirectDraw surfaces done
+   (steps 1-2 above); Direct3D 7 next.
 5. Pixel shaders 1.x-2.0, then vertex shaders.
 6. Window behaviour above. Seen 2026-12-08 with `tests/d3d9/d3d9_fullscreen.c` in the virtual
    desktop: d3d9 places its full-screen popup at (0,0) and winemac puts it at (0,33), below the
