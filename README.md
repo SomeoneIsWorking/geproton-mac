@@ -279,6 +279,10 @@ rather than an Actions artifact, because the account's artifact storage is share
 and was full. `scripts/record-release.sh dxmt <release>` records a build as the one in use in `dxmt/BUILD`
 (source, run id and sums). `scripts/add-dxmt.sh` fetches that release, checks it against
 `dxmt/BUILD` and puts it into a runner (`--remove` puts wined3d back); `package-runner.sh` calls it.
+While working on DXMT, `scripts/build-dxmt.sh <checkout>` builds it on this Mac instead, against the
+runner's own Wine build and an LLVM 15 it builds once into `build/toolchains/`, and leaves
+`dist/dxmt-dl/dxmt-local-<sha>` for `scripts/add-dxmt.sh <runner> <dir>`. It needs Xcode's Metal
+toolchain (`xcodebuild -downloadComponent MetalToolchain`).
 dxwrapper goes the same way: `.github/workflows/dxwrapper.yml` builds the fork with MSBuild on a
 Windows runner and publishes `dxwrapper-<sha>.tar.gz`, `scripts/record-release.sh dxwrapper <release>`
 records it in `dxwrapper/BUILD`, and `scripts/add-dxwrapper.sh` installs it as the runner's 32-bit
