@@ -1,6 +1,6 @@
 # D3D9 (and DirectDraw) on Metal through DXMT
 
-Status: milestones 1-7 done (2026-12-09), milestone 8's d3d9 work done, its release next. Design below; milestones at the end.
+Status: milestones 1-8 done (2026-12-09). Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
 (`docs/issues/zuma-revenge-white-screen.md`): "[quote removed]". Asked why the first attempt
@@ -292,3 +292,4 @@ DXMT's own ddraw (4), which was in progress.
    reporting "Apple M2" as 1002:6810. Which field PopCap's check rejects isn't traced. D3D8 is the one
    graphics API in the runner still on wined3d and OpenGL. The 1-pixel seam above stays to be checked
    on a 3D path.
+   Released 2026-12-09 as `GE-Proton11-12-macos-6` (see the README's Releases).

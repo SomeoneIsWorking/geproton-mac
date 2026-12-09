@@ -235,6 +235,13 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-6`: d3d9 with volume textures, vertex textures (vs_3_0 `texldl`) and sRGB
+  reads and writes, and the frame probe saving a program's last present: DXMT `7f90ca7c` built on
+  this Mac; Wine and FNA as in -5. Built on the build volume at geproton-mac `31b29bc`; no file names
+  a home folder (1911 checked). Measured 2026-12-09 from the unpacked tarball: `d3d9_textures.c`
+  (13 checks), `d3d9_shaders.c` (20) and `d3d9_fixed_function.c` (24) pass; Zuma's Revenge shows
+  its title screen and Snakebird its title menu.
+  sha256 `9529855b39225bfc738bb4bbaab323d1ecbf7270ed4ef917da6f6c751c51f62e`.
 - `GE-Proton11-12-macos-5`: DirectDraw and D3D9 on Metal through DXMT's own front ends (no
   dxwrapper, no OpenGL): Wine `2b2c463c` (full-screen games outside Painted Wall open as a titled,
   resizable window of the game's size; embedded windows keep their position under the menu bar),
