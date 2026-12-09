@@ -245,6 +245,14 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-10`: d3d9 call trace and a direct `GetRenderTargetData` read-back: DXMT
+  `fccf1d68`; Wine as in -8, FNA as in -4. Built on the build volume at geproton-mac `0359528`; no
+  file names a home folder (1913 checked). Measured 2026-12-09 from the unpacked tarball:
+  `d3d8_triangle.c` (i386, x86_64), `d3d9_triangle.c`, `d3d9_fixed_function.c`, `d3d9_shaders.c`
+  (i386) and `d3d9_textures.c` pass; Zuma's Revenge loads in 49 s on its D3D9 renderer and runs its
+  title at about 14 fps embedded (1600 presents in the 111 s after loading). The rest of its frame is
+  outside d3d9 (`docs/issues/zuma-d3d9-slow.md`).
+  sha256 `5e5ca7f46b17976f7fb5c53136d44016ff5de2419449efc7a7c3b7c5a396ad93`.
 - `GE-Proton11-12-macos-9`: Direct3D 8 on Metal (DXMT's `d3d8.dll` on its d3d9, from DXVK's d3d8)
   and SSE float math in 32-bit DXMT: DXMT `efa11cc1`; Wine as in -8, FNA as in -4. Built on the
   build volume at geproton-mac `6220a9d`; no file names a home folder (1913 checked). Measured
