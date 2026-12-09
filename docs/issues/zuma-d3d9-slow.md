@@ -1,6 +1,7 @@
 # Zuma's Revenge on its D3D9 renderer boots slowly and runs below 1 fps
 
-Status: open.
+Status: open. The read-back cost in d3d9 is fixed (DXMT fccf1d6); the user's below-1-fps isn't
+reproduced, and the Hi-Res revert isn't checked yet.
 
 The user, 2026-12-09 on the Mac, in openSU on GE-Proton11-12-macos-9, after the D3D8 change sent
 Zuma's Revenge to its D3D9 renderer: "[quote removed]", then "[quote removed]" and "[quote removed]".
@@ -11,3 +12,60 @@ Zuma's Revenge to its D3D9 renderer: "[quote removed]", then "[quote removed]" a
   DXMT built 32-bit with SSE), against 33.6 s on the old software path.
 - The same runs saved about 1560 presents in the ~137 s after loading: about 11 fps in the test, not
   the 60 the software path reached.
+
+## What the game asks of d3d9 (DXMT 7d4dac5's trace, 2026-12-09 on the Mac)
+
+`DXMT_LOG_LEVEL=trace` logs, once a second, the d3d9 calls per present and the time in each. On
+the title screen ("Click to continue"), per present: about 285 `DrawPrimitive`, each after a
+`IDirect3DVertexBuffer9::Lock` with `NOOVERWRITE` (DISCARD about 3 times a frame when the ring
+wraps), 7 `SetRenderTarget`, 1 `StretchRect` and 2 `GetRenderTargetData` of the 960x600 render
+target into system memory. No d3d9 call fails.
+
+- `GetRenderTargetData` was the cost in d3d9: 26.8 s of 144 s in one run, 9.8 ms a call (single
+  calls up to 1.25 s while loading). It read the whole level back into the render target's own
+  CPU copy through a newly allocated CPU-placed buffer, then copied it again into the destination.
+- The rest of each frame is outside d3d9 (d3d9 took 12-19 ms of the 70-80 ms frames). The game's
+  own copies into its locked vertex buffer take 0.9 ms a frame in a quiet second and up to 1.2 s
+  in others, and d3d9's read-back copies stall the same way. The stalls fit this Mac's memory
+  pressure: 16 GB, 10.4-11 GB of swap in use, other programs holding
+  most of it compressed, and the game resident at 80-210 MB of a 485 MB footprint while running.
+  `vm_stat` during play: about 11,000 decompressions and 12,600 compressions a second.
+- The drawable isn't it: the encode thread waits 0.1-6.5 ms a present for one.
+- Loading varies with the memory state too: 37.5 s to 79.8 s across runs of the same build.
+
+## Fix
+
+DXMT fccf1d6 (`D3D9Image::readRect`, `D3D9CommandStream::readTexture`): a GPU-to-CPU copy reads the
+rectangle straight into the destination, through one read-back buffer kept by the command stream.
+Measured with the trace: 3.0 ms a `GetRenderTargetData`, 7.8-10.5 ms in d3d9 a present.
+
+`tests/desktop_run.py 3620` without the trace, presents counted from the frame probe after loading:
+
+| build | path | loading | title fps |
+|---|---|---|---|
+| efa11cc (-9) | embedded | 67.7 s | 9.7 |
+| fccf1d6 | embedded | 64.1 s | 17.2 |
+| fccf1d6 | plain | 37.5 s | 12.2 |
+
+Embedded and plain are in the same range, so openSU's embedding isn't what's slow in these runs.
+
+Recycling a vertex buffer's discarded allocations (as d3d11's `DynamicBuffer` does) was measured and
+dropped: 16.5 against 17.1 fps, inside the noise.
+
+## Hi-Res
+
+- `compat_AppVidMemory` (compat.cfg's `IsHiResSupported` needs 92) comes from DirectDraw: the game
+  calls `IDirectDraw2::GetAvailableVidMem` (popcapgame1.exe 0x5be010), and DXMT's ddraw reports
+  512 MB.
+- The registry holds `HiRes`=1, `PreHiRes`=0, `NeedsConfirmation`=1: a Hi-Res switch that was never
+  confirmed. The game's "[quote removed]"
+dialog counts down in its update loop (0x486820), so at below 1 fps the user can't
+  click Yes in time and it reverts. The test runs start at 960x600 (low-res art) and can't click,
+  so whether Hi-Res sticks once confirmed at speed is still the user's check.
+
+## Open
+
+- The user's below-1-fps in openSU isn't reproduced: the same build runs the title at 10-17 fps
+  here. To check: the user's run with `DXMT_LOG_LEVEL=trace` (the game log in
+  `$TMPDIR/openSU/games/`) gives the per-present breakdown, and play past the title screen, which
+  the test runs can't reach.

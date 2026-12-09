@@ -124,6 +124,13 @@ blended SRCALPHA/INVSRCALPHA with culling off, then locks the surface and compar
   through the target's, so blending happens in linear space; `CheckDeviceFormat` answers the sRGB
   queries from the same mapping (`D3D9SrgbPixelFormat`).
 - Present goes through DXMT's `Presenter`, which scales the back buffer into the window's drawable.
+- Trace (`d3d9_trace`, dxmt 7d4dac5): every COM method runs through `D3D9Logged`, so a failed call
+  is always logged. With `DXMT_LOG_LEVEL=trace`, about once a second, the log has the presents in
+  that second and, per present: the app's calls per method (locks per flag set) with their time,
+  timed steps inside d3d9 (read-backs, GPU waits by reason, image allocations, the app's time
+  inside a lock), command buffers, GPU waits, drawable waits and the MB held in CPU copies.
+- `GetRenderTargetData` reads the rectangle straight into the destination through one read-back
+  buffer the command stream keeps (dxmt fccf1d6).
 
 ### SM1-3 shaders (milestone 5)
 

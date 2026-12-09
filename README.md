@@ -232,6 +232,8 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
 DXMT writes its lines to Wine's own debug output, so they land in the launcher's game log with no
 variable set (openSU: `$TMPDIR/openSU/games/opensu-<pid>-game-<n>.log`).
 `DXMT_LOG_LEVEL` is `trace`, `debug`, `info` (the default), `warn`, `error` or `none`.
+At `trace`, D3D9 (and D3D8, which runs on it) logs once a second what the game called per present
+and where the time went (`d3d9: N presents in ... ms` and the lines after it).
 `DXMT_LOG_PATH=<folder>` adds `<exe>_d3d11.log` and `<exe>_dxgi.log` there, but DXMT never flushes
 them (`src/util/log/log.cpp` at the pinned commit), so a game ended by Close game leaves them empty.
 Read the game log instead.
