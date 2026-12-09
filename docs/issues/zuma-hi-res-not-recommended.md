@@ -27,4 +27,17 @@ Measured with `scratch/d3d9/adapter_probe.c`-style probes (32-bit, through `desk
   driver; `d3d9_triangle.c` checks the file. This is right for D3D9 games, but doesn't change Zuma,
   which asks D3D8.
 - The fix at the owner: D3D8 through DXMT's d3d9 core instead of wined3d over OpenGL
-  (`docs/plans/d3d9-metal.md`, milestone 9).
+  (`docs/plans/d3d9-metal.md`, milestone 9). Done in DXMT fd9dcc0 (with c1ee8ff, 043854c);
+  `add-dxmt.sh` installs `d3d8.dll`.
+
+## Measured with the fix, 2026-12-09 on the Mac
+
+`tests/desktop_run.py 3620` for 90 s with `WINEDEBUG=+loaddll` and `DXMT_LOG_LEVEL=trace`:
+
+- DXMT's `d3d8.dll` loads (with the `d3d9.dll` it imports) for the card test and unloads after it.
+- `Test3D\Warning` is "" (was "Unsupported video card: Apple M2"), `FailureReason` "".
+- The card counts as supported now, so after its five Direct3D 7 test scenes the game switches to its
+  own D3D9 renderer on DXMT's `d3d9.dll`. It makes no more DirectDraw calls (no `Blt`/`Flip`).
+- That renderer shows nothing: one probe frame in ~75 s, entirely black, and no d3d9 warning.
+  Not yet traced: DXMT's d3d9 logs no calls. The issue stays open until the D3D9 path draws the
+  title and Hi-Res holds.

@@ -305,3 +305,24 @@ DXMT's own ddraw (4), which was in progress.
    vs_1_1 and ps_1_4 at most). `add-dxmt.sh` installs `d3d8.dll`. Done when a D3D8 test program's
    pixels are right, `adapter_probe`-style D3D8 identity names `winemetal.dll`, and Zuma's Revenge
    keeps Hi-Res and draws in 3D.
+   Done 2026-12-09 for D3D8 itself: SomeoneIsWorking/dxmt 043854c (one rectangle copy in d3d9),
+   c1ee8ff (the bridge: `IDxmtLegacyD3D*Bridge` with DXVK's IIDs, `CopyRects`,
+   `IsSupportedSurfaceFormat`, DXMT's Config; point size minimum 0 and vs_1_1/ps_1_4 at most for
+   D3D8) and fd9dcc0 (`src/d3d8` from DXVK 4e89ac38, `d3d8.dll` importing d3d9's
+   `Direct3DCreate9`). DXVK's other D3D8 differences have nothing to act on in DXMT's d3d9: no
+   lost-device state in `Reset`, no rejection of COPY with several back buffers, no SWVP constants in
+   the caps, no losable state blocks, no vendor format hacks. `add-dxmt.sh` installs `d3d8.dll` on
+   both arches and keeps wined3d's in `lib/wine/wined3d/`. `tests/d3d8/d3d8_triangle.c` (in the fork)
+   passes on i386 and x86_64 through `desktop_run.py --exe`: the clear and triangle colours from the
+   locked back buffer and through `CopyRects`, and adapter "Apple M2" with driver `winemetal.dll`,
+   found in System32 and dated.
+   Zuma's Revenge on that build, 2026-12-09 (`tests/desktop_run.py 3620`, 90 s, `WINEDEBUG=+loaddll`,
+   `DXMT_LOG_LEVEL=trace`): DXMT's `d3d8.dll` loads with its `d3d9.dll` and unloads after the test, and
+   `Test3D\Warning` is now empty (was "[quote removed]"). The five Direct3D 7 test
+   scenes run through DXMT's ddraw as before. Then the game doesn't go back to DirectDraw: it loads
+   `d3d9.dll` again for its own D3D9 renderer (`Sexy::D3D9Interface` in `popcapgame1.exe`) and makes no
+   further ddraw call. In the remaining ~75 s, d3d9 logs no warning or stub, and the frame probe saved
+   only frame 1, 0% not black, so fewer than 60 presents. Before this build the software path showed
+   the title screen. What the D3D9 renderer is waiting on isn't known: DXMT's d3d9 has no per-call
+   trace (ddraw has one, b7bfcd8), so the next step is that trace, then one run. Until the D3D9 path
+   draws, a runner with this `d3d8.dll` shows Zuma's Revenge black.
