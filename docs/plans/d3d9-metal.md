@@ -1,6 +1,6 @@
 # D3D9 (and DirectDraw) on Metal through DXMT
 
-Status: milestones 1-8 done (2026-12-09). Design below; milestones at the end.
+Status: milestones 1-8 done (2026-12-09), milestone 9 (D3D8) in progress. Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
 (`docs/issues/zuma-revenge-white-screen.md`): "[quote removed]". Asked why the first attempt
@@ -85,8 +85,9 @@ palette bands are written through `Lock` and flipped. Not covered by a test yet:
 
 ## Layers
 
-    game -> ddraw.dll (DirectDraw 1-7, Direct3D 7) or d3d9.dll
-            (both SomeoneIsWorking/dxmt, branch d3d9, on one `d3d9_core`)
+    game -> ddraw.dll (DirectDraw 1-7, Direct3D 7), d3d8.dll (from milestone 9) or d3d9.dll
+            (all SomeoneIsWorking/dxmt, branch d3d9; ddraw on one `d3d9_core`, d3d8 on d3d9's COM
+            interfaces)
          -> winemetal -> Metal
 
 Both DLLs are built from the fork on this Mac, recorded by commit in `dxmt/BUILD`, and replace
@@ -293,3 +294,14 @@ DXMT's own ddraw (4), which was in progress.
    graphics API in the runner still on wined3d and OpenGL. The 1-pixel seam above stays to be checked
    on a 3D path.
    Released 2026-12-09 as `GE-Proton11-12-macos-6` (see the README's Releases).
+9. D3D8 off wined3d. The user, 2026-12-09 on the MacBook Air in openSU on -7 (openSU issue 273):
+   Zuma's options say "[quote removed]",
+   then "[quote removed]". Cause (`docs/issues/zuma-hi-res-not-recommended.md`):
+   the game asks Wine's D3D8 (wined3d over OpenGL) for the card, whose driver file `aticfx32.dll`
+   doesn't exist and whose "Apple M2" matches none of PopCap's names, so it runs in software and
+   forces Hi-Res off. The fix: `src/d3d8` in the DXMT fork, ported from DXVK's d3d8 (zlib, copied
+   with attribution) onto DXMT's d3d9 through a small bridge in d3d9 (`CopyRects`, the supported
+   surface formats, and D3D8 behaviour: `Reset` gives `D3DERR_DEVICELOST`, point size minimum 0,
+   vs_1_1 and ps_1_4 at most). `add-dxmt.sh` installs `d3d8.dll`. Done when a D3D8 test program's
+   pixels are right, `adapter_probe`-style D3D8 identity names `winemetal.dll`, and Zuma's Revenge
+   keeps Hi-Res and draws in 3D.
