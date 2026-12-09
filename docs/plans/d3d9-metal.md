@@ -1,6 +1,6 @@
 # D3D9 (and DirectDraw) on Metal through DXMT
 
-Status: milestones 1-7 done (2026-12-09), milestone 8 in progress. Design below; milestones at the end.
+Status: milestones 1-7 done (2026-12-09), milestone 8's d3d9 work done, its release next. Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
 (`docs/issues/zuma-revenge-white-screen.md`): "[quote removed]". Asked why the first attempt
@@ -116,7 +116,12 @@ blended SRCALPHA/INVSRCALPHA with culling off, then locks the surface and compar
 - Resources: textures and surfaces in the common formats (8888, X888, 565, 1555, 4444, DXT1-5; P8
   converted on upload), `LockRect`, `GetDC`, offscreen plain surfaces, render targets, depth
   stencil; `StretchRect`, `UpdateSurface`, `UpdateTexture`, `ColorFill`, `GetRenderTargetData`,
-  `GetFrontBufferData`, `Reset`.
+  `GetFrontBufferData`, `Reset`. Volume textures are 3D images with box locks (`LockBox`, one CPU
+  copy per level with a slice pitch) and take `UpdateTexture`; they are never render targets.
+- sRGB: an image whose Metal format has an sRGB form (8-bit RGBA/BGRA, BC1-3) gets sRGB views.
+  `D3DSAMP_SRGBTEXTURE` samples through the sampled view, `D3DRS_SRGBWRITEENABLE` draws and clears
+  through the target's, so blending happens in linear space; `CheckDeviceFormat` answers the sRGB
+  queries from the same mapping (`D3D9SrgbPixelFormat`).
 - Present goes through DXMT's `Presenter`, which scales the back buffer into the window's drawable.
 
 ### SM1-3 shaders (milestone 5)
@@ -144,9 +149,14 @@ blended SRCALPHA/INVSRCALPHA with culling off, then locks the surface and compar
   family and 1.4's `phase`; values are clamped to [-8, 8], the `PixelShader1xMaxValue` reported.
 - Proof: `tests/d3d9/d3d9_shaders.c` in the fork assembles shaders at run time with
   `D3DAssemble` (d3dcompiler_47) and reads back known pixels for each instruction group.
-- Not done yet: vertex textures (`texldl` in a vertex shader), volume textures, sRGB reads and
-  writes, and a shader vertex stage feeding fixed-function stages whose `TEXCOORDINDEX` differs from
-  the stage number.
+- Vertex textures: `D3DVERTEXTEXTURESAMPLER0-3` (state slots 17-20) are in the vertex variant key and
+  bound to the vertex stage (winemetal's `WMTRenderCommandSetVertexTexture`); a vertex function
+  samples an explicit level (`texldl`'s w, else 0). Volumes are `texture3d` in both generators.
+- A shader vertex stage feeds fixed-function stage i with its oTi: with a vertex shader D3D9 leaves
+  `TEXCOORDINDEX` at its default, so the stage number is the coordinate.
+- Proof: `tests/d3d9/d3d9_textures.c` in the fork (13 checks: volumes through ps_2_0, the
+  fixed-function stage and `UpdateTexture`; `texldl` colour and an R32F displacement; sRGB read,
+  write and both; the `TEXCOORDINDEX` case).
 
 ## Frame probe
 
@@ -155,9 +165,10 @@ blended SRCALPHA/INVSRCALPHA with culling off, then locks the surface and compar
 with a `dxmt frame-dump:` line giving size, share of non-black pixels and mean colour. It lives in the
 presenter so d3d9, d3d10 and d3d11 all have it. `tests/desktop_run.py` sets it.
 
-Known gap: a frame is written once its command buffer completes, checked at the next present, so a
-process's last present isn't saved (2026-12-08, `d3d9_fixed_function.c` presents 3 times and frames
-1 and 2 are saved). A test that needs its final picture presents more than once.
+A frame is written once its command buffer completes, checked at the next present; the swap chain
+flushes the rest when it's destroyed (`Presenter::finishFrameDump`), since present chunks keep the
+presenter alive past it. Fixed 2026-12-09 in SomeoneIsWorking/dxmt 7f90ca7: `d3d9_textures.c`'s three
+presents are saved as three frames. A run ended by killing the process still loses frames in flight.
 
 ## Windows
 
@@ -265,3 +276,19 @@ DXMT's own ddraw (4), which was in progress.
    `TEXCOORDINDEX`; then a release.
    The user's own hand test, not a test run's: clicking, resizing by hand and the green button on a
    presented game window (milestone 6).
+   Done 2026-12-09 for d3d9: SomeoneIsWorking/dxmt e555ef8 adds volume
+   textures, vertex textures and sRGB reads and writes. Through `tests/desktop_run.py --exe` with that
+   build, `d3d9_textures.c` passes its 13 checks and its probe frame shows the grid;
+   `d3d9_shaders.c` (20) and `d3d9_fixed_function.c` (24) still pass. No installed game uses the new
+   features: Snakebird's Unity shaders have `texldl` only in its FXAA pixel shaders and no volume
+   sampler, Zuma's Revenge draws through DirectDraw, Tacklebox is D3D11 and Dust runs on FNA. Both
+   d3d9 games still draw on the new build: Snakebird's title menu in probe frame 1800, Zuma's title
+   screen in frame 1140.
+   Zuma's 3D path, 2026-12-09 (`tests/desktop_run.py 3620` with `WINEDEBUG=+loaddll` and
+   `DXMT_LOG_LEVEL=trace`): its start-up test runs on DXMT, creating a Direct3D 7 device and drawing five
+   scenes through DXMT's ddraw. `Test3D` then holds no `FailureReason` but `Warning` = "Unsupported video
+   card: Apple M2", and the game draws on its software DirectDraw path (Lock, Blt, Flip). The card
+   details come from Wine's own `d3d8.dll`, loaded and unloaded around the test: wined3d over OpenGL,
+   reporting "Apple M2" as 1002:6810. Which field PopCap's check rejects isn't traced. D3D8 is the one
+   graphics API in the runner still on wined3d and OpenGL. The 1-pixel seam above stays to be checked
+   on a 3D path.
