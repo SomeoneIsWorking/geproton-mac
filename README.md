@@ -321,3 +321,10 @@ FEX lose their TEB at the first context switch. Wine handles 16 KB host pages al
 blocker. Making it work means rebuilding every arm64 PE module (Wine's and FEX's) to find the TEB
 some other way, which is a research project, not a build fix. The plan for that, with the
 replacement register measured, is in [docs/arm64-x18.md](docs/arm64-x18.md).
+
+## Licence
+
+The scripts, tools, tests and docs here are MIT (`LICENSE`). Each runner archive carries the licences
+and sources of what it is built from (Wine, DXMT, FNA and the rest) in `share/licenses/`.
+
+Built with AI assistance (Claude and other LLMs).
