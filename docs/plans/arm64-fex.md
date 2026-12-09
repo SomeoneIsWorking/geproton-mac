@@ -12,6 +12,7 @@ The user, 2026-12-09 on the Mac:
 - On FEX's 16 KB page problem: "[quote removed]".
 - On the other macOS blockers below: "[quote removed]"
 .
+- "[quote removed]" (`SomeoneIsWorking/x86port`).
 
 ## The problem
 
@@ -289,3 +290,9 @@ The biggest unknowns:
 
 - The gain, measured with general x87 and SSE benchmark programs (not one game's code) under FEX
   against Rosetta (step 5 above).
+- x86port as the 32-bit CPU (the user's idea). x86port is the user's title-neutral x86-32 JIT with
+  x64 and ARM64 backends; its README (2026-11-10) says ARM64 host qualification and exact x87 state
+  are incomplete. Wine's WoW64 loads its 32-bit CPU from a DLL named under
+  `HKLM\Software\Microsoft\Wow64\x86`, the seam `libwow64fex.dll` uses; x86port would need a
+  WoW64 CPU DLL implementing that interface (`BTCpuSimulate` and its siblings) over its runtime.
+  64-bit code still needs an ARM64EC emulator (FEX's `libarm64ecfex.dll`); x86port is 32-bit only.
