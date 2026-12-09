@@ -1,7 +1,9 @@
 /* A window that reports what reaches it, for the openSU embedding socket test: the screen size it
    sees (at start and on WM_DISPLAYCHANGE), focus, keys, characters, clicks, the wheel, and
    GetCursorPos at each click. Draws a colour that cycles, so a hosted picture can be checked.
-   Run: tests/embed/client.py <runner>/bin/wine tests/build/embed_input64.exe [seconds] */
+   The keys H, C, U, W and S hide the cursor, clip it to the client area, release the clip, warp it
+   to client (100,100) and show it again, for client.py --cursor.
+   Run: uv run --frozen python tests/embed/client.py --cursor -- <runner>/bin/wine embed_input64.exe [seconds] */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +17,30 @@ static void say(const char *fmt, ...)
     fflush(stdout);
 }
 
+static void cursor_key(HWND hwnd, int vk)
+{
+    RECT rc;
+    POINT pt = {100, 100};
+
+    switch (vk)
+    {
+    case 'H': ShowCursor(FALSE); say("cursor hidden\n"); break;
+    case 'S': ShowCursor(TRUE); say("cursor shown\n"); break;
+    case 'C':
+        GetClientRect(hwnd, &rc);
+        MapWindowPoints(hwnd, NULL, (POINT *)&rc, 2);
+        ClipCursor(&rc);
+        say("cursor clipped to %ld,%ld-%ld,%ld\n", rc.left, rc.top, rc.right, rc.bottom);
+        break;
+    case 'U': ClipCursor(NULL); say("cursor released\n"); break;
+    case 'W':
+        ClientToScreen(hwnd, &pt);
+        SetCursorPos(pt.x, pt.y);
+        say("cursor warped to client 100,100\n");
+        break;
+    }
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     POINT pt;
@@ -24,7 +50,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_SETFOCUS: say("setfocus\n"); break;
     case WM_KILLFOCUS: say("killfocus\n"); break;
     case WM_ACTIVATEAPP: say("activateapp %d\n", (int)wp); break;
-    case WM_KEYDOWN: case WM_SYSKEYDOWN: say("keydown vk %#x\n", (int)wp); break;
+    case WM_KEYDOWN: case WM_SYSKEYDOWN: say("keydown vk %#x\n", (int)wp); cursor_key(hwnd, (int)wp); break;
     case WM_KEYUP: case WM_SYSKEYUP: say("keyup vk %#x\n", (int)wp); break;
     case WM_CHAR: say("char '%c'\n", (char)wp); break;
     case WM_LBUTTONDOWN: case WM_RBUTTONDOWN:
