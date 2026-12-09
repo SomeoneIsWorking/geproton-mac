@@ -1,6 +1,6 @@
 # D3D9 (and DirectDraw) on Metal through DXMT
 
-Status: in progress. Design below; milestones at the end.
+Status: milestones 1-7 done (2026-12-09). Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
 (`docs/issues/zuma-revenge-white-screen.md`): "[quote removed]". Asked why the first attempt
@@ -256,4 +256,5 @@ DXMT's own ddraw (4), which was in progress.
    presented scaled to fit at the real screen's size, then at 800x600 once it sets its mode. Probe
    frame 900 shows its title. Not exercised: mouse mapping, a user resize and the green button
    (test runs take no input).
-7. Runner release with DXMT's d3d9 and ddraw.
+7. Runner release with DXMT's d3d9 and ddraw. Done 2026-12-09: `GE-Proton11-12-macos-5` (see the
+   README's Releases).
