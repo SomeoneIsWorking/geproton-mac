@@ -237,6 +237,12 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-7`: winemac reads `OPENSU_EMBED_SOCKET` (openSU's code name again; -2 to -6
+  read `PAINTEDWALL_EMBED_SOCKET`): Wine `4e51660e`; DXMT and FNA as in -6. Built on the build volume
+  at geproton-mac `3ca08bb`; no file names a home folder (1911 checked). Measured 2026-12-09 from the
+  unpacked tarball through `tests/desktop_run.py`'s embed stand-in: winemac says hello on the new
+  variable, `d3d9_textures.c` passes, Zuma's Revenge shows its title embedded.
+  sha256 `9a8b1a6621608b36ec168f034dc9bd67fa2b7a22ba4c0de1b46cff5ef3e69073`.
 - `GE-Proton11-12-macos-6`: d3d9 with volume textures, vertex textures (vs_3_0 `texldl`) and sRGB
   reads and writes, and the frame probe saving a program's last present: DXMT `7f90ca7c` built on
   this Mac; Wine and FNA as in -5. Built on the build volume at geproton-mac `31b29bc`; no file names
