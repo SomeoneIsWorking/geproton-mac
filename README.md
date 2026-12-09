@@ -178,8 +178,8 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
   - `tests/embed_input.c`: the screen is openSU's 1280x720 from the program's first look; focus,
     keys (a, b with their chars), a click at (50,60) landing at (50,60), the wheel, and a screen
     change to 1600x900 arriving as WM_DISPLAYCHANGE, after which a click at (10,10) lands at (10,10).
-  - Vampire Survivors (`fumarole launch 1794680 -- -force-d3d11`, Player.log "[quote removed]"
-): shown live in the host, a click through the socket gets past its warning screen, and
+  - Vampire Survivors (`fumarole launch 1794680 -- -force-d3d11`, Player.log "Direct3D 11.0 [level
+    11.1]"): shown live in the host, a click through the socket gets past its warning screen, and
     after the screen change the game redraws at 1600x900. That needed two fixes outside the socket:
     `686b3b1c` (win32u kept the old size as an emulated mode and scaled everything) and `1b6a6d4b` keeping
     DXMT's view sized with its window (a DXMT game drew at its old size after any window resize).
@@ -245,6 +245,14 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-10`: d3d9 call trace and a direct `GetRenderTargetData` read-back: DXMT
+  `fccf1d68`; Wine as in -8, FNA as in -4. Built on the build volume at geproton-mac `0359528`; no
+  file names a home folder (1913 checked). Measured 2026-12-09 from the unpacked tarball:
+  `d3d8_triangle.c` (i386, x86_64), `d3d9_triangle.c`, `d3d9_fixed_function.c`, `d3d9_shaders.c`
+  (i386) and `d3d9_textures.c` pass; Zuma's Revenge loads in 49 s on its D3D9 renderer and runs its
+  title at about 14 fps embedded (1600 presents in the 111 s after loading). The rest of its frame is
+  outside d3d9 (`docs/issues/zuma-d3d9-slow.md`).
+  sha256 `5e5ca7f46b17976f7fb5c53136d44016ff5de2419449efc7a7c3b7c5a396ad93`.
 - `GE-Proton11-12-macos-9`: Direct3D 8 on Metal (DXMT's `d3d8.dll` on its d3d9, from DXVK's d3d8)
   and SSE float math in 32-bit DXMT: DXMT `efa11cc1`; Wine as in -8, FNA as in -4. Built on the
   build volume at geproton-mac `6220a9d`; no file names a home folder (1913 checked). Measured
@@ -330,8 +338,8 @@ installs that build after checking it against `dxmt/BUILD` (`--remove` puts wine
 
 DirectDraw, D3D9, D3D10 and D3D11 run on Metal through DXMT, from the user's fork
 SomeoneIsWorking/dxmt (branch `d3d9`), which adds d3d9 and ddraw front ends. The design and milestones are in `docs/plans/d3d9-metal.md`. Vulkan runs through MoltenVK.
-DXVK doesn't run on MoltenVK: DXVK 3.1.1 turns the device down with "[quote removed]"
-(measured 2026-11-19 with `tests/d3d9_device.c`), because Metal
+DXVK doesn't run on MoltenVK: DXVK 3.1.1 turns the device down with "Device does not support
+required feature 'geometryShader'" (measured 2026-11-19 with `tests/d3d9_device.c`), because Metal
 has no geometry shaders and DXVK requires them for every API.
 
 ## Why Rosetta and not FEX (measured 2026-11-19)
