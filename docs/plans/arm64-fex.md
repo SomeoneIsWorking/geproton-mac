@@ -19,6 +19,10 @@ The user, 2026-12-09 on the Mac:
   `com.apple.developer.cross-architecture-support` is out, and with it macOS's 4 KB page mode, the
   x18 API's entitlement-gated parts and per-thread hardware TSO. The runner works on 16 KB pages,
   keeps x18 through the fork's own TEB handling, and orders memory without hardware TSO.
+- "[quote removed]"
+
+  (2026-12-09): a title-neutral native Win32 layer over x86port in place of Wine, generalising
+  what those ports' own layers do.
 
 ## The problem
 
