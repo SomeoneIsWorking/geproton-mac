@@ -9,3 +9,7 @@ Use an existing fork when there is one. Forks keep one branch per project on top
 ## Game test runs leave the desktop usable
 
 A test run never goes full screen, grabs the display or takes focus (the user, 2026-12-08 on the Mac: "[quote removed]"). Run games in a Wine virtual desktop held behind the user's windows with `tests/desktop_run.py`, get the picture from the frame probe, never from the screen, and end each run by its PID once its frame is taken.
+
+## Games are test cases for the runner
+
+The user cares about geproton-mac, not about playing any one game (the user, 2026-12-09 on the Mac: "[quote removed]"). A game's bug is reported as what it shows about the runner, and fixed in the runner. Don't offer ways to play a game, such as an older release or a setting that hides the problem.
