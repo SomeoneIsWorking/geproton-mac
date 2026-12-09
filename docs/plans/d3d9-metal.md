@@ -1,6 +1,6 @@
 # D3D9 (and DirectDraw) on Metal through DXMT
 
-Status: milestones 1-7 done (2026-12-09). Design below; milestones at the end.
+Status: milestones 1-7 done (2026-12-09), milestone 8 in progress. Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
 (`docs/issues/zuma-revenge-white-screen.md`): "[quote removed]". Asked why the first attempt
@@ -258,3 +258,10 @@ DXMT's own ddraw (4), which was in progress.
    (test runs take no input).
 7. Runner release with DXMT's d3d9 and ddraw. Done 2026-12-09: `GE-Proton11-12-macos-5` (see the
    README's Releases).
+8. The rest of d3d9, then the next runner release. The user, 2026-12-09 on the Mac (through the Mac
+   coordinator): "[quote removed]". In order: vertex textures, volume
+   textures and sRGB, each with a test in `tests/d3d9` and a game from the fumarole library that
+   uses it where one exists; the shader vertex stage feeding fixed-function stages with a different
+   `TEXCOORDINDEX`; then a release.
+   The user's own hand test, not a test run's: clicking, resizing by hand and the green button on a
+   presented game window (milestone 6).
