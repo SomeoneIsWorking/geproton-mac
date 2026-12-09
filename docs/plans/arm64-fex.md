@@ -1,6 +1,6 @@
 # Native arm64 runner with FEX: x87 translated to the host's floating point
 
-Status: direction chosen, research done (2026-12-09), nothing built.
+Status: parked by the user, 2026-12-09 on the Mac: "[quote removed]". Research done, nothing built.
 
 ## The user's words
 
