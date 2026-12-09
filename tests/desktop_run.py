@@ -3,6 +3,7 @@
 
   desktop_run.py [--wine WINE] [--size WxH] [--seconds N] [--frames N] [--every N] [--out DIR] APPID
   desktop_run.py --exe PROGRAM [--prefix DIR] [--arg ARG ...] [options]
+  desktop_run.py --plain ... (either form)
 
 The game runs inside a Wine virtual desktop, so it never changes the display mode or covers the
 screen: `explorer /desktop=runnermac,WxH` through fumarole's --wrapper for a Steam game, and for --exe
@@ -10,6 +11,11 @@ the prefix's own desktop setting (HKCU\\Software\\Wine\\Explorer), so the progra
 A stand-in for Painted Wall's embed socket answers winemac's hello with the same size, so every
 window stays transparent, behind
 the user's windows, ignores the mouse and never becomes key, and the app never takes the foreground.
+
+With --plain the program's windows sit on the plain desktop as they would outside Painted Wall, with
+no virtual desktop and no embed socket, held behind the user's windows by WINEMAC_BACKGROUND=1: never
+key, clicks pass through, no activation, and the pointer is never warped, clipped or hidden. Each
+presented window's Wine rect and shown frame are logged (Wine's `present` channel, in game.log).
 
 The picture comes from the frame probes into OUT/frames: DXMT's (DXMT_FRAME_DUMP, every present on
 Metal) and winemac's (WINEMAC_FRAME_DUMP, OpenGL swaps). The run ends, through fumarole's own stop
@@ -32,8 +38,10 @@ RUNNER = pathlib.Path.home() / "Library/Application Support/Painted Wall/wine/ru
 def wrap():
     """Called by fumarole in place of wine: run its arguments inside the virtual desktop."""
     wine = os.environ["DESKTOP_RUN_WINE"]
-    desktop = f"/desktop=runnermac,{os.environ['DESKTOP_RUN_SIZE']}"
-    os.execv(wine, [wine, "explorer", desktop, *sys.argv[1:]])
+    size = os.environ.get("DESKTOP_RUN_SIZE")
+    if not size:
+        os.execv(wine, [wine, *sys.argv[1:]])
+    os.execv(wine, [wine, "explorer", f"/desktop=runnermac,{size}", *sys.argv[1:]])
 
 
 def serve_embed(srv, width, height):
@@ -91,6 +99,8 @@ def main():
                     help="the Wine prefix for --exe (default scratch/desktop-run/prefix, made on first use)")
     ap.add_argument("--wine", default=str(RUNNER / "bin/wine"), help="the runner's bin/wine (default: Painted Wall's runner)")
     ap.add_argument("--size", default="1280x720", help="virtual desktop and screen size (default 1280x720)")
+    ap.add_argument("--plain", action="store_true",
+                    help="no virtual desktop or embed: windows on the plain desktop, held behind the user's")
     ap.add_argument("--seconds", type=float, default=60, help="stop after this long (default 60)")
     ap.add_argument("--frames", type=int, default=4, help="stop once this many frames are saved (default 4)")
     ap.add_argument("--every", type=int, default=60, help="save every Nth shown frame (default 60)")
@@ -113,27 +123,35 @@ def main():
     frames = out / "frames"
     frames.mkdir(exist_ok=True)
 
-    # a socket path is capped at 104 bytes on macOS, so it lives in a short folder of its own, not in OUT
-    sock_dir = tempfile.mkdtemp(prefix="dr")
-    sock_path = os.path.join(sock_dir, "s")
-    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(sock_path)
-    os.chmod(sock_path, 0o600)
-    srv.listen(8)
-    threading.Thread(target=serve_embed, args=(srv, width, height), daemon=True).start()
-
-    env = dict(os.environ, DESKTOP_RUN_WINE=a.wine, DESKTOP_RUN_SIZE=a.size, PAINTEDWALL_EMBED_SOCKET=sock_path,
-               WINEMAC_FRAME_DUMP=str(frames), WINEMAC_FRAME_DUMP_EVERY=str(a.every),
-               DXMT_FRAME_DUMP=str(frames), DXMT_FRAME_DUMP_EVERY=str(a.every))
+    env = dict(os.environ, DESKTOP_RUN_WINE=a.wine, WINEMAC_FRAME_DUMP=str(frames),
+               WINEMAC_FRAME_DUMP_EVERY=str(a.every), DXMT_FRAME_DUMP=str(frames), DXMT_FRAME_DUMP_EVERY=str(a.every))
+    srv = sock_dir = None
+    if a.plain:
+        env.update(WINEMAC_BACKGROUND="1", WINEDEBUG=os.environ.get("WINEDEBUG", "-all,trace+present"))
+        env.pop("PAINTEDWALL_EMBED_SOCKET", None)
+    else:
+        # a socket path is capped at 104 bytes on macOS, so it lives in a short folder of its own, not in OUT
+        sock_dir = tempfile.mkdtemp(prefix="dr")
+        sock_path = os.path.join(sock_dir, "s")
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(sock_path)
+        os.chmod(sock_path, 0o600)
+        srv.listen(8)
+        threading.Thread(target=serve_embed, args=(srv, width, height), daemon=True).start()
+        env.update(DESKTOP_RUN_SIZE=a.size, PAINTEDWALL_EMBED_SOCKET=sock_path)
     log = out / "game.log"
     if a.exe:
         exe = pathlib.Path(a.exe).resolve()
-        env.update(WINEPREFIX=a.prefix, WINEDEBUG=os.environ.get("WINEDEBUG", "-all"),
+        env.update(WINEPREFIX=a.prefix, WINEDEBUG=env.get("WINEDEBUG", "-all"),
                    MVK_CONFIG_LOG_LEVEL=os.environ.get("MVK_CONFIG_LOG_LEVEL", "1"))
-        for key, name, value in ((r"HKCU\Software\Wine\Explorer", "Desktop", "runnermac"),
-                                 (r"HKCU\Software\Wine\Explorer\Desktops", "runnermac", a.size)):
-            subprocess.run([a.wine, "reg", "add", key, "/v", name, "/d", value, "/f"], env=env, check=True,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if a.plain:
+            subprocess.run([a.wine, "reg", "delete", r"HKCU\Software\Wine\Explorer", "/v", "Desktop", "/f"], env=env,
+                           check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            for key, name, value in ((r"HKCU\Software\Wine\Explorer", "Desktop", "runnermac"),
+                                     (r"HKCU\Software\Wine\Explorer\Desktops", "runnermac", a.size)):
+                subprocess.run([a.wine, "reg", "add", key, "/v", name, "/d", value, "/f"], env=env, check=True,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cmd = [a.wine, str(exe), *a.arg]
         cwd, what = exe.parent, "wine"
     else:
@@ -165,8 +183,9 @@ def main():
             game.wait(30)
         except subprocess.TimeoutExpired:
             print(f"{what} pid {game.pid} still running 30 s after stopping it", flush=True)
-    srv.close()
-    shutil.rmtree(sock_dir)
+    if srv:
+        srv.close()
+        shutil.rmtree(sock_dir)
     saved = sorted(frames.glob("*.ppm"), key=os.path.getmtime)
     print(f"stopped: {reason} after {time.time() - start:.0f} s; {what} exit {game.returncode}", flush=True)
     lines = log.read_text(errors="replace").splitlines()

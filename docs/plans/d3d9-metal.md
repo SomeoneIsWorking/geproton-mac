@@ -161,41 +161,42 @@ process's last present isn't saved (2026-12-08, `d3d9_fixed_function.c` presents
 
 ## Windows
 
-- Display modes are emulated by default in winemac, as the embed path already does: a game's mode
-  change is recorded and reported back, the real display is never switched or captured.
-- A window that covers the (emulated) screen is shown as an ordinary titled, resizable window of the
-  mode's size, with `NSWindowCollectionBehaviorFullScreenPrimary`, so the green button and macOS full
-  screen work and Cmd-Tab leaves it. Answering a full-screen request with `toggleFullScreen` is
-  allowed, not required.
-- The picture scales to the window: DXMT's drawable keeps the swap chain's size and the presenter
-  scales into the view; wined3d GL games keep GE's fullscreen-hack scaling.
-- Test runs use the same mechanism, plus the embed hold that keeps the window behind and unfocused
-  (`tests/desktop_run.py`).
+- Display modes are emulated, never switched: win32u's `EmulateModeset` (on by default in this
+  Wine) records a game's mode and reports it back, and hands the driver its windows in the real
+  monitor's coordinates. A full-screen window in an emulated mode reaches winemac as the whole
+  monitor (its visible rect), with the game's picture letterboxed inside it (its window rect).
+- A full-screen window is shown as an ordinary titled, resizable window of the size the game sees,
+  with `NSWindowCollectionBehaviorFullScreenPrimary`, so the green button and macOS full screen work
+  and Cmd-Tab leaves it. Answering a full-screen request with `toggleFullScreen` is allowed, not
+  required.
+- The picture scales to the window.
+- Test runs keep the windows behind the user's and unfocused (`tests/desktop_run.py`).
 
 Cause of the user's black screen (2026-12-08, "[quote removed]"
-): outside Painted Wall, a game's mode change goes `display.c:macdrv_ChangeDisplaySettings`
--> `macdrv_set_display_mode` -> `cocoa_app.m:setMode:forDisplay:`, which switches the real display
-and calls `CGCaptureAllDisplays`.
+): a full-screen game window covers the real monitor (above), and winemac showed it as a
+borderless window over the whole screen at `NSStatusWindowLevel + 1` while the game was active
+(`cocoa_window.m:minimumLevelForActive`), above the menu bar and the Dock.
 
 How it's built in winemac (Wine fork):
 
-- One emulated display serves both cases. Embedded, its size comes from Painted Wall; on the plain
-  desktop it's the main display's size. A mode change only records the mode, which Wine then
-  reports as one primary display of that size (modes: the common sizes that fit, plus the display's
-  own). Asking for the display's own size ends the emulation and the real displays are reported
-  again. The real-switch and capture code goes.
-- A top-level window that isn't embedded, has no title bar, and whose Wine rect covers Wine's
-  primary screen is presented: it gets a title bar, close, minimise and resize, full-screen primary
-  behaviour, an aspect ratio locked to its Wine size, and a frame of that size scaled down to fit
-  the main screen's visible area, centred. Wine's rect for it never changes from the Mac side: the
-  window's moves and resizes aren't sent back.
-- Its content view's bounds are the Wine size, so every subview (DXMT's Metal view, GL views) and
-  the window surface scale with the window.
+- `window.c:present_window` decides: a window is presented when it isn't embedded, win32u flags it
+  full screen (`WINE_SWP_FULLSCREEN`), it's visible and not minimised, has no title bar and no
+  owner. It sends Cocoa the size the game sees (`NtUserGetWindowRect`) and the picture's rect (the
+  window rect, in real coordinates).
+- A presented `WineWindow` gets a title bar, close, minimise and resize, full-screen primary
+  behaviour and an aspect ratio locked to the game's size. Its frame is that size, scaled down to fit
+  the main screen's visible area, centred. Wine's rect for it never changes from the Mac side: its
+  moves and resizes aren't sent back. The letterbox mask is dropped.
+- Its content view's bounds are the picture's rect, so every subview (DXMT's Metal view, GL views)
+  and the window surface scale with the window.
 - Mouse positions, cursor warps and clip rects pass through the presented window's mapping (Mac
-  content rect <-> Wine rect) in one place; a window that isn't presented maps 1:1 as before.
-- `WINEMAC_BACKGROUND=1` holds a plain-desktop run behind the user's windows as the embed does:
-  normal level, clicks pass through, never key or main, no activation, no cursor warp, clip or hide.
-  `tests/desktop_run.py --plain` runs that way, without the virtual desktop and the embed socket.
+  content rect <-> picture rect), in `WineApplicationController`'s `winePointForMacPoint:window:`
+  and `macPointForWinePoint:`. A window that isn't presented maps 1:1 as before.
+- `WINEMAC_BACKGROUND=1` (`macdrv_hold_background`) holds a plain-desktop run behind the user's
+  windows as the embed does: normal level, clicks pass through, never key or main, no activation,
+  no cursor warp, clip or hide. `tests/desktop_run.py --plain` runs that way, without the virtual
+  desktop and the embed socket, with Wine's `present` channel on. It logs each full-screen window's
+  game, Wine and shown rects, and where DXMT's client view shows in its window.
 
 ## Milestones (each proved with a frame from the probe or a test program's known pixels)
 
@@ -248,5 +249,11 @@ DXMT's own ddraw (4), which was in progress.
    desktop: d3d9 places its full-screen popup at (0,0) and winemac puts it at (0,33), below the
    macOS menu bar. Fixed for embedded windows (Painted Wall and test runs) in Wine b5b0967: Cocoa
    no longer constrains their frame, so the popup stays at (0,0); the same 33 rows were missing
-   from Zuma's frames through dxwrapper. Windows on the plain desktop still need the design above.
+   from Zuma's frames through dxwrapper. Windows on the plain desktop done 2026-12-09 (Wine fork,
+   see "[quote removed]"): through `tests/desktop_run.py --plain`, `d3d9_fullscreen.c`
+   passes, and its 800x600 window is shown at (335,153)-(1135,753) on the 1470x956 desktop with
+   DXMT's view filling it (0,0)-(800,600). Zuma's Revenge (`tests/desktop_run.py 3620 --plain`) is
+   presented scaled to fit at the real screen's size, then at 800x600 once it sets its mode. Probe
+   frame 900 shows its title. Not exercised: mouse mapping, a user resize and the green button
+   (test runs take no input).
 7. Runner release with DXMT's d3d9 and ddraw.
