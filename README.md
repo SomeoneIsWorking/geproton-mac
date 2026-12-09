@@ -222,7 +222,7 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
   extra; set `WINEDLLOVERRIDES="mscoree,mshtml="` on a fresh prefix to skip the Mono/Gecko
   dialogs. Graphics: DirectDraw and D3D9/10/11 through DXMT on Metal (`ddraw`, `d3d9`, `d3d11`,
   `d3d10core`, `dxgi`, `winemetal`; the file `DXMT` names the build, and wined3d's versions are kept
-  in `lib/wine/wined3d/`); D3D8 through wined3d over OpenGL. Vulkan 1.3 through MoltenVK 1.4.2 (`lib/libMoltenVK.dylib`,
+  in `lib/wine/wined3d/`); D3D8 through DXMT's `d3d8.dll` on its d3d9 (from -9). Vulkan 1.3 through MoltenVK 1.4.2 (`lib/libMoltenVK.dylib`,
   license in `share/licenses/`) for games that use Vulkan directly. No DXVK (see Graphics plan).
 - Drawing inside openSU's window: winemac connects to the Unix socket named by
   `OPENSU_EMBED_SOCKET` (runners up to -6 read `PAINTEDWALL_EMBED_SOCKET`).
