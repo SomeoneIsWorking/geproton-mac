@@ -1,4 +1,4 @@
 # The Wine this runner is built from: GE-Proton11-12's Wine plus the macOS layer, as commits
 repo: https://github.com/SomeoneIsWorking/wine.git
 branch: geproton-macos
-sha: 2b2c463c0b052cb9c567a8f317f64f153d728345
+sha: 4e51660e149dbd8ce555c4bb9509e1b820f24c50
