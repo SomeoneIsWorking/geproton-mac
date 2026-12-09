@@ -20,6 +20,12 @@ does. Under Rosetta that means rewriting a program's x87 code as SSE2 scalar-dou
 side, which Rosetta then translates to native floating point. The other route, FEX itself, needs
 Wine running natively on arm64 macOS (16 KB pages against Windows' 4 KB) and is not this runner.
 
+The user, 2026-12-09 on the Mac, on FEX's 16 KB page problem: "[quote removed]".
+FEX on macOS needs more than the page size (from memory, not yet checked): Wine running natively on
+arm64 macOS; macOS reserving register x18, which Windows' arm64 ABI uses for the thread block; JIT
+memory through `MAP_JIT` and per-thread write protection; and no public way to turn on Apple
+silicon's TSO memory ordering, so FEX would emit barriers instead.
+
 ## Open questions, before anything is built
 
 - Where the rewrite happens: at PE load (finding code by disassembly from entry points and
