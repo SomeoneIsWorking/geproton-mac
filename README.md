@@ -19,7 +19,7 @@ them.
     scripts/build-deps.sh       # x86_64 gmp, nettle, gnutls, freetype into build/deps
     scripts/build-wine.sh       # configure (first run) and make into build/wine
     scripts/package-runner.sh   # self-contained runner in dist/GE-Proton11-12-macos-x86_64, with DXMT and licences
-    scripts/install-runner.sh   # clone it into Painted Wall's runners folder (no extra disk space)
+    scripts/install-runner.sh   # clone it into openSU's runners folder (no extra disk space)
 
 Each takes `--help`. Sources go in `src/` and builds in `build/`, both gitignored; `BUILD_ROOT`
 moves them and `dist/` elsewhere.
@@ -88,7 +88,7 @@ At start-up winmm asks every audio endpoint whether it supports a format, and wi
 that for the microphone by building an input AudioUnit. On this Mac (macOS 26, built-in microphone)
 attaching the device to an input unit blocks forever in coreaudiod, and a plain native program doing
 the same blocks too, so a game that never records hung before its first frame. That was Snakebird
-under Painted Wall on a fresh prefix. The patch answers the capture format question from the requested
+under openSU on a fresh prefix. The patch answers the capture format question from the requested
 format and an AudioConverter test, which is the same decision the stream setup makes, so only a game
 that actually opens a capture stream touches the microphone. `tests/audio_probe.c` opens the default
 speaker or microphone and times each step.
@@ -105,21 +105,21 @@ windowed and fullscreen (fullscreen is scaled to the window by GE's fullscreen h
 
 ### Frame probe (Wine commit `3a0a6edf`)
 
-An embedded window shows through CALayerHost, so Painted Wall never holds a game's pixels. With
+An embedded window shows through CALayerHost, so openSU never holds a game's pixels. With
 `WINEMAC_FRAME_DUMP=<folder>` winemac reads back the frame at each GL swap (every
 `WINEMAC_FRAME_DUMP_EVERY` swaps, default 60, and the first), saves it as
 `<folder>/frame-<pid>-<swap>.ppm` (`frame-<pid>-latest.ppm` links the newest; `sips -s format png`
 converts it) and prints a `winemac frame-dump:` line on stderr with the size, the share of non-black
-pixels and the mean colour. No such line at all means the game never swaps. Embedded in Painted Wall it
-also saves the IOSurface handed to the layer Painted Wall shows (`embed-<pid>-<swap>.ppm`, see 0010), and
+pixels and the mean colour. No such line at all means the game never swaps. Embedded in openSU it
+also saves the IOSurface handed to the layer openSU shows (`embed-<pid>-<swap>.ppm`, see 0010), and
 `WINEMAC_EMBED_DEBUG=1` prints the hosted layer tree, with each layer's IOSurface contents, once
-that layer is in it. The game's output goes to Painted Wall's game log (`$TMPDIR/Painted Wall/games/`).
+that layer is in it. The game's output goes to openSU's game log (`$TMPDIR/openSU/games/`).
 
-### GL games are black inside Painted Wall (Wine commit `4939fcb5`)
+### GL games are black inside openSU (Wine commit `4939fcb5`)
 
-Painted Wall shows a Wine window through a CALayerHost of its layer tree. AppKit's GL backing layer
+openSU shows a Wine window through a CALayerHost of its layer tree. AppKit's GL backing layer
 (`_NSOpenGLViewBackingLayer`) composites from a private surface that doesn't come through it, so a
-GL game drew full frames while Painted Wall showed black. While embedded, each swap copies the back buffer
+GL game drew full frames while openSU showed black. While embedded, each swap copies the back buffer
 on the GPU into one of two IOSurfaces, shown in a plain layer over the view, as the Metal path
 already moves its layer. Measured 2026-11-24 with the probe: Zuma Deluxe's title screen in the
 hosted layer, 640x480, 99.9% non-black.
@@ -152,16 +152,16 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
 - 2026-11-19: DXMT in the runner. `tests/d3d11_device.c` gets feature level 11_0 on Metal ("Apple
   M2", vendor 106b) and presents 30 frames, 32-bit and 64-bit; on wined3d it was feature level 9_3.
   The D3D9 test still passes on wined3d, and Snakebird reached its menu 2 of 2 times (24 s, 15 s).
-  Installed for Painted Wall at `~/Library/Application Support/Painted Wall/wine/runners/GE-Proton11-12-macos-x86_64`.
+  Installed for openSU at `~/Library/Application Support/openSU/wine/runners/GE-Proton11-12-macos-x86_64`.
 
 - 2026-11-19: Snakebird with audio on reaches its menu through fumarole 2 of 2 (29 s, 16 s) and, on a
-  fresh prefix with plain `bin/wine` and no Steam (Painted Wall's launch), after 20 s. It hung there before
+  fresh prefix with plain `bin/wine` and no Steam (openSU's launch), after 20 s. It hung there before
   patch 0004.
 
 - 2026-11-19: Vulkan in the runner: `tests/vulkan_info.c` creates a 1.3 instance and sees "Apple M2,
   Vulkan 1.3" through winevulkan and MoltenVK, 32-bit and 64-bit.
 
-- 2026-11-20: games inside Painted Wall's window (Painted Wall `docs/plans/mac-wine-embed.md`, step a). A game
+- 2026-11-20: games inside openSU's window (openSU `docs/plans/mac-wine-embed.md`, step a). A game
   window's picture shown in another process through a CALayerHost, checked by the hosted colours
   changing (`tests/embed/`):
   - OpenGL (Gravity Circuit, and a native stand-in drawing like winemac): live with the window's own
@@ -174,8 +174,8 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
   - Picked A: it works for every kind of window content (OpenGL, Metal, GDI-drawn launchers).
 
 - 2026-11-20: step b, the socket (Wine commit `0fb5b155`, contract in the plan above), proven with
-  `tests/embed/client.py` standing in for Painted Wall:
-  - `tests/embed_input.c`: the screen is Painted Wall's 1280x720 from the program's first look; focus,
+  `tests/embed/client.py` standing in for openSU:
+  - `tests/embed_input.c`: the screen is openSU's 1280x720 from the program's first look; focus,
     keys (a, b with their chars), a click at (50,60) landing at (50,60), the wheel, and a screen
     change to 1600x900 arriving as WM_DISPLAYCHANGE, after which a click at (10,10) lands at (10,10).
   - Vampire Survivors (`fumarole launch 1794680 -- -force-d3d11`, Player.log "[quote removed]"
@@ -185,10 +185,10 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
     DXMT's view sized with its window (a DXMT game drew at its old size after any window resize).
   - Wine's explorer.exe also connects (it makes the first display query in a prefix), so a `hello`
     without windows is normal; a game is up once a `window` message arrives.
-  - Gravity Circuit embedded through Painted Wall sat at window level 21 (Wine raises fullscreen windows),
-    above Painted Wall and every app. Embedded windows are now held at level 0, let clicks through and
-    never become key; measured at layer 0, alpha 0, hosted live, Painted Wall still the front app.
-    `WINEMAC_EMBED_TEST=hello-only` says hello and nothing else, for Painted Wall's fallback.
+  - Gravity Circuit embedded through openSU sat at window level 21 (Wine raises fullscreen windows),
+    above openSU and every app. Embedded windows are now held at level 0, let clicks through and
+    never become key; measured at layer 0, alpha 0, hosted live, openSU still the front app.
+    `WINEMAC_EMBED_TEST=hello-only` says hello and nothing else, for openSU's fallback.
 - 2026-12-05: XNA videos. `winedmo` is built against an LGPL FFmpeg 8.0.1 (`build-deps.sh`), so
   Media Foundation decodes WMV, and the FNA fork plays a game's own `.wmv` through Media Foundation's
   Source Reader. Dust: An Elysian Tail through fumarole on this runner played its 15 s splash to the
@@ -204,7 +204,7 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
   (Gcenx/macOS_Wine_builds#172, WineHQ 60494). No CrossOver code is copied.
 - Whisky (Isaac Marovitz, GPL-3.0): looked at as a reference only; nothing taken yet.
 
-## Runner layout (for Painted Wall and fumarole)
+## Runner layout (for openSU and fumarole)
 
 `dist/GE-Proton11-12-macos-x86_64/`, about 490 MB:
 
@@ -218,17 +218,19 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
   `d3d10core`, `dxgi`, `winemetal`; the file `DXMT` names the build, and wined3d's versions are kept
   in `lib/wine/wined3d/`); D3D8 through wined3d over OpenGL. Vulkan 1.3 through MoltenVK 1.4.2 (`lib/libMoltenVK.dylib`,
   license in `share/licenses/`) for games that use Vulkan directly. No DXVK (see Graphics plan).
+- Drawing inside openSU's window: winemac connects to the Unix socket named by
+  `OPENSU_EMBED_SOCKET` (runners up to -6 read `PAINTEDWALL_EMBED_SOCKET`).
 
 ### DXMT's logs
 
 DXMT writes its lines to Wine's own debug output, so they land in the launcher's game log with no
-variable set (Painted Wall: `$TMPDIR/Painted Wall/games/paintedwall-<pid>-game-<n>.log`).
+variable set (openSU: `$TMPDIR/openSU/games/opensu-<pid>-game-<n>.log`).
 `DXMT_LOG_LEVEL` is `trace`, `debug`, `info` (the default), `warn`, `error` or `none`.
 `DXMT_LOG_PATH=<folder>` adds `<exe>_d3d11.log` and `<exe>_dxgi.log` there, but DXMT never flushes
 them (`src/util/log/log.cpp` at the pinned commit), so a game ended by Close game leaves them empty.
 Read the game log instead.
 
-Measured 2026-12-05 on The Big Catch: Tacklebox through Painted Wall 0.6.0-751: the game log has
+Measured 2026-12-05 on The Big Catch: Tacklebox through openSU 0.6.0-751: the game log has
 `info:  Using feature level D3D_FEATURE_LEVEL_11_1` with and without `DXMT_LOG_PATH`, both files
 stayed at 0 bytes through Close game and quit, and `MTL_HUD_ENABLED=1 MTL_HUD_LOG_ENABLED=1` counted
 frames 50 to 666 in 5.15 s (about 120 fps).
@@ -243,7 +245,7 @@ frames 50 to 666 in 5.15 s (about 120 fps).
   its title screen and Snakebird its title menu.
   sha256 `9529855b39225bfc738bb4bbaab323d1ecbf7270ed4ef917da6f6c751c51f62e`.
 - `GE-Proton11-12-macos-5`: DirectDraw and D3D9 on Metal through DXMT's own front ends (no
-  dxwrapper, no OpenGL): Wine `2b2c463c` (full-screen games outside Painted Wall open as a titled,
+  dxwrapper, no OpenGL): Wine `2b2c463c` (full-screen games outside openSU open as a titled,
   resizable window of the game's size; embedded windows keep their position under the menu bar),
   DXMT `a8afc724` built on this Mac (d3d9 with SM1-3 shaders, ddraw, emulated 16-bit modes), FNA as
   in -4. Built on the build volume at geproton-mac `1061e3c`; no file names a home folder (1911
@@ -261,8 +263,8 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 - `GE-Proton11-12-macos-3`: Wine from `SomeoneIsWorking/wine` `c3d20419` (Cmd+Q quits; a window
   with a Metal view closes without hanging; wineboot survives a Mac with no hostname set), DXMT
   0df86108, and FNA in `fna/` (`scripts/add-fna.sh`). Built on the build volume at geproton-mac
-  `66f6d11`. Measured 2026-12-05 on this Mac: The Big Catch: Tacklebox through Painted Wall 6b679344
-  launched and closed, both by Painted Wall's close and by WM_CLOSE (every process gone within 3 s),
+  `66f6d11`. Measured 2026-12-05 on this Mac: The Big Catch: Tacklebox through openSU 6b679344
+  launched and closed, both by openSU's close and by WM_CLOSE (every process gone within 3 s),
   on the build before the wineboot fix; Dust: An Elysian Tail through fumarole's FNA overlay on this
   build reached `FNA3D Driver: D3D11` and stops at its WMV splash (FNA plays only .ogv).
   sha256 `44010346d7596df50f45303246b59500545c5ce310e6bcba45aaac94dde2bffd`.
@@ -271,7 +273,7 @@ frames 50 to 666 in 5.15 s (about 120 fps).
   (`SOURCES.md`). Built on the build volume: no file names this user or a home folder (the only
   `/Users/` paths are DXMT's CI build's, `/Users/runner/work/geproton-mac/`), libraries name each other
   with `@loader_path`. Measured 2026-12-05 from the unpacked tarball: `cmd /c ver` on a fresh prefix,
-  and The Big Catch: Tacklebox through fumarole in Painted Wall 0.6.0-911-g09aa26b8 with embedding on
+  and The Big Catch: Tacklebox through fumarole in openSU 0.6.0-911-g09aa26b8 with embedding on
   (`[embed] hello from The Big Catch Tacklebox.exe`, DXMT feature level 11_1, 4829 frames in 40.2 s).
 - `GE-Proton11-12-macos-1`: the runner as installed on 2026-11-24, packed as it was; it reads the old
   `OPENSU_EMBED_SOCKET` and carries this build machine's paths.

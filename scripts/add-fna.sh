@@ -1,7 +1,7 @@
 #!/bin/bash
 # Put FNA, for Windows XNA games, into a packaged runner's fna/ folder, building it first if
 # $BUILD_ROOT/dist/fna is missing, and add its licences and sources to share/licenses/. Layout (a
-# stable interface for fumarole; tell it and painted-wall before changing it):
+# stable interface for fumarole; tell it and opensu before changing it):
 #   fna/fna-launch.exe      runs an XNA game on FNA without changing its files:
 #                           <wine> fna/fna-launch.exe <game exe> [args], in a prefix with .NET 4. It
 #                           relinks the game's XNA assemblies to FNA in memory. Exit status: the

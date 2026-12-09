@@ -258,7 +258,7 @@ DXMT's own ddraw (4), which was in progress.
    (Unity 4.6, d3d9) shows its title menu in probe frame 1500 through `tests/desktop_run.py 357300`.
 6. Window behaviour above. Seen 2026-12-08 with `tests/d3d9/d3d9_fullscreen.c` in the virtual
    desktop: d3d9 places its full-screen popup at (0,0) and winemac puts it at (0,33), below the
-   macOS menu bar. Fixed for embedded windows (Painted Wall and test runs) in Wine b5b0967: Cocoa
+   macOS menu bar. Fixed for embedded windows (openSU and test runs) in Wine b5b0967: Cocoa
    no longer constrains their frame, so the popup stays at (0,0); the same 33 rows were missing
    from Zuma's frames through dxwrapper. Windows on the plain desktop done 2026-12-09 (Wine fork,
    see "[quote removed]"): through `tests/desktop_run.py --plain`, `d3d9_fullscreen.c`

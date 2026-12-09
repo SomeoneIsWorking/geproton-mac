@@ -1,9 +1,9 @@
 #!/usr/bin/env python3 -I
-"""Stand-in for Painted Wall's side of the embedding socket (Painted Wall docs/plans/mac-wine-embed.md).
+"""Stand-in for openSU's side of the embedding socket (openSU docs/plans/mac-wine-embed.md).
 
   client.py [--tools DIR] [--screen WxH] [--seconds N] [--inputs] [--inputs-at S] -- <command...>
 
-Listens on a Unix socket, starts the command with PAINTEDWALL_EMBED_SOCKET set, prints every message
+Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set, prints every message
 winemac sends ("<-") and what it sends back ("->"). It answers hello with the screen size, hosts the
 first window (the next one if it goes away) that reports a context with DIR/host (a CALayerHost), checks that the hosted picture
 changes (DIR/avg on three captures of the host window only, 3 s after it
@@ -33,7 +33,7 @@ srv.bind(path)
 os.chmod(path, 0o600)
 srv.listen(4)
 out = open(path + ".out", "w")
-game = subprocess.Popen(cmd, env=dict(os.environ, PAINTEDWALL_EMBED_SOCKET=path), stdout=out, stderr=subprocess.STDOUT)
+game = subprocess.Popen(cmd, env=dict(os.environ, OPENSU_EMBED_SOCKET=path), stdout=out, stderr=subprocess.STDOUT)
 print(f"socket {path}, game pid {game.pid}", flush=True)
 
 conns, bufs = [], {}

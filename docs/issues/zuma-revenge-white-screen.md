@@ -1,6 +1,6 @@
 # Zuma's Revenge shows a white window
 
-Status: open. Painted Wall's record of the same problem: `docs/issues/zuma-revenge-white-screen-mac.md`.
+Status: open. openSU's record of the same problem: `docs/issues/zuma-revenge-white-screen-mac.md`.
 
 The user, 2026-12-08 on the Mac: "[quote removed]", then "[quote removed]".
 

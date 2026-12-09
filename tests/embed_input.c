@@ -1,4 +1,4 @@
-/* A window that reports what reaches it, for the Painted Wall embedding socket test: the screen size it
+/* A window that reports what reaches it, for the openSU embedding socket test: the screen size it
    sees (at start and on WM_DISPLAYCHANGE), focus, keys, characters, clicks, the wheel, and
    GetCursorPos at each click. Draws a colour that cycles, so a hosted picture can be checked.
    Run: tests/embed/client.py <runner>/bin/wine tests/build/embed_input64.exe [seconds] */

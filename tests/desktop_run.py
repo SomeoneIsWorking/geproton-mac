@@ -8,11 +8,11 @@
 The game runs inside a Wine virtual desktop, so it never changes the display mode or covers the
 screen: `explorer /desktop=runnermac,WxH` through fumarole's --wrapper for a Steam game, and for --exe
 the prefix's own desktop setting (HKCU\\Software\\Wine\\Explorer), so the program keeps Wine's stdout.
-A stand-in for Painted Wall's embed socket answers winemac's hello with the same size, so every
-window stays transparent, behind
-the user's windows, ignores the mouse and never becomes key, and the app never takes the foreground.
+A stand-in for openSU's embed socket (OPENSU_EMBED_SOCKET) answers winemac's hello with the same size
+and prints "embed: hello answered", so every window stays transparent, behind the user's windows,
+ignores the mouse and never becomes key, and the app never takes the foreground.
 
-With --plain the program's windows sit on the plain desktop as they would outside Painted Wall, with
+With --plain the program's windows sit on the plain desktop as they would outside openSU, with
 no virtual desktop and no embed socket, held behind the user's windows by WINEMAC_BACKGROUND=1: never
 key, clicks pass through, no activation, and the pointer is never warped, clipped or hidden. Each
 presented window's Wine rect and shown frame are logged (Wine's `present` channel, in game.log).
@@ -32,7 +32,13 @@ Exits 0 if at least one frame was saved.
 import argparse, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-RUNNER = pathlib.Path.home() / "Library/Application Support/Painted Wall/wine/runners/GE-Proton11-12-macos-x86_64"
+RUNNERS = pathlib.Path.home() / "Library/Application Support/openSU/wine/runners"
+
+
+def default_wine():
+    """bin/wine of the runner installed last in openSU's runners folder, or that folder's path if it has none."""
+    runners = sorted((p for p in RUNNERS.glob("*/bin/wine") if p.is_file()), key=lambda p: p.stat().st_mtime)
+    return str(runners[-1]) if runners else str(RUNNERS / "<runner>/bin/wine")
 
 
 def wrap():
@@ -54,6 +60,7 @@ def serve_embed(srv, width, height):
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
                     if b'"hello"' in line:
+                        print(f"embed: hello answered with {width}x{height}", flush=True)
                         conn.sendall((json.dumps({"screen": {"width": width, "height": height, "scale": 1}}) + "\n").encode())
 
     while True:
@@ -97,7 +104,8 @@ def main():
     ap.add_argument("--arg", action="append", default=[], help="an argument for the --exe program (repeatable)")
     ap.add_argument("--prefix", default=str(ROOT / "scratch/desktop-run/prefix"),
                     help="the Wine prefix for --exe (default scratch/desktop-run/prefix, made on first use)")
-    ap.add_argument("--wine", default=str(RUNNER / "bin/wine"), help="the runner's bin/wine (default: Painted Wall's runner)")
+    ap.add_argument("--wine", default=default_wine(),
+                    help="the runner's bin/wine (default: the runner installed last in openSU's runners folder)")
     ap.add_argument("--size", default="1280x720", help="virtual desktop and screen size (default 1280x720)")
     ap.add_argument("--plain", action="store_true",
                     help="no virtual desktop or embed: windows on the plain desktop, held behind the user's")
@@ -128,7 +136,7 @@ def main():
     srv = sock_dir = None
     if a.plain:
         env.update(WINEMAC_BACKGROUND="1", WINEDEBUG=os.environ.get("WINEDEBUG", "-all,trace+present"))
-        env.pop("PAINTEDWALL_EMBED_SOCKET", None)
+        env.pop("OPENSU_EMBED_SOCKET", None)
     else:
         # a socket path is capped at 104 bytes on macOS, so it lives in a short folder of its own, not in OUT
         sock_dir = tempfile.mkdtemp(prefix="dr")
@@ -138,7 +146,7 @@ def main():
         os.chmod(sock_path, 0o600)
         srv.listen(8)
         threading.Thread(target=serve_embed, args=(srv, width, height), daemon=True).start()
-        env.update(DESKTOP_RUN_SIZE=a.size, PAINTEDWALL_EMBED_SOCKET=sock_path)
+        env.update(DESKTOP_RUN_SIZE=a.size, OPENSU_EMBED_SOCKET=sock_path)
     log = out / "game.log"
     if a.exe:
         exe = pathlib.Path(a.exe).resolve()
