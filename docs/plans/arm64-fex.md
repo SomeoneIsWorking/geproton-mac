@@ -15,6 +15,10 @@ The user, 2026-12-09 on the Mac:
 - "[quote removed]" (`SomeoneIsWorking/x86port`).
 - On x86port being 32-bit only: "[quote removed]".
 - On 64-bit code running as ARM64EC: "[quote removed]"
+- "[quote removed]" (2026-12-09): the restricted entitlement
+  `com.apple.developer.cross-architecture-support` is out, and with it macOS's 4 KB page mode, the
+  x18 API's entitlement-gated parts and per-thread hardware TSO. The runner works on 16 KB pages,
+  keeps x18 through the fork's own TEB handling, and orders memory without hardware TSO.
 
 ## The problem
 
