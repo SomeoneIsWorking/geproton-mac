@@ -3,7 +3,7 @@
 Status: open.
 
 The user, 2026-12-09 on the Mac, in openSU on GE-Proton11-12-macos-9, after the D3D8 change sent
-Zuma's Revenge to its D3D9 renderer: "[quote removed]".
+Zuma's Revenge to its D3D9 renderer: "[quote removed]", then "[quote removed]" and "[quote removed]".
 
 ## Known so far
 
