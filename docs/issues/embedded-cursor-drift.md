@@ -1,6 +1,6 @@
 # The embedded game's cursor drifts and judders
 
-Status: open. openSU's record: issue 274; the agreed contract is in openSU's
+Status: fixed in GE-Proton11-12-macos-8 (Wine `03e3fa1b`), waiting on the user's check by eye on the Air. openSU's record: issue 274; the agreed contract is in openSU's
 `docs/plans/mac-wine-embed.md`.
 
 Reported 2026-12-09 on the MacBook Air in openSU on GE-Proton11-12-macos-7: Zuma's cursor drifts

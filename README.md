@@ -243,6 +243,13 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-8`: embedded cursor from one source per move (openSU issue 274): Wine
+  `03e3fa1b`; d3d9 and ddraw name `winemetal.dll` as the driver file: DXMT `4d2243bb`; FNA as in -4.
+  Built on the build volume at geproton-mac `1db3ed4`; no file names a home folder (1911 checked).
+  Measured 2026-12-09 from the unpacked tarball: `client.py --cursor` lands all 7 clicks where
+  expected, `d3d9_triangle.c` (32-bit) finds the driver file, Zuma's Revenge shows its title
+  embedded. Zuma's Hi-Res revert (issue 273) stays open: it needs D3D8 on DXMT.
+  sha256 `850b211aa8e8552ceae1de23937314de8281ba8a93f9d62d853098c68de4b723`.
 - `GE-Proton11-12-macos-7`: winemac reads `OPENSU_EMBED_SOCKET` (openSU's code name again; -2 to -6
   read `PAINTEDWALL_EMBED_SOCKET`): Wine `4e51660e`; DXMT and FNA as in -6. Built on the build volume
   at geproton-mac `3ca08bb`; no file names a home folder (1911 checked). Measured 2026-12-09 from the
