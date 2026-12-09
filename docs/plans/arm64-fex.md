@@ -13,6 +13,7 @@ The user, 2026-12-09 on the Mac:
 - On the other macOS blockers below: "[quote removed]"
 .
 - "[quote removed]" (`SomeoneIsWorking/x86port`).
+- On x86port being 32-bit only: "[quote removed]".
 
 ## The problem
 
@@ -295,4 +296,6 @@ The biggest unknowns:
   are incomplete. Wine's WoW64 loads its 32-bit CPU from a DLL named under
   `HKLM\Software\Microsoft\Wow64\x86`, the seam `libwow64fex.dll` uses; x86port would need a
   WoW64 CPU DLL implementing that interface (`BTCpuSimulate` and its siblings) over its runtime.
-  64-bit code still needs an ARM64EC emulator (FEX's `libarm64ecfex.dll`); x86port is 32-bit only.
+  x86port is 32-bit today and gets extended to x86-64 (the user's call). 64-bit code under arm64 Wine runs as
+  ARM64EC, so a 64-bit x86port also needs an ARM64EC emulator DLL (the seam `libarm64ecfex.dll`
+  uses), with calls crossing between emulated x64 and native ARM64EC code.
