@@ -5,11 +5,13 @@
 # tag into build/toolchains/llvm-15.0.7-x86_64, with the settings of DXMT's own CI.
 # The result is dist/dxmt-dl/dxmt-local-<short sha>[-dirty], laid out like the CI release, for
 # scripts/add-dxmt.sh <runner> <that dir>. With --record the checkout must be clean and its commit
-# pushed, and the build is recorded in dxmt/BUILD as the runner's DXMT (add-dxmt.sh's default).
+# pushed; that commit is built from a copy in $BUILD_ROOT/src/dxmt (so no home folder is compiled
+# in, which is checked), and the build is recorded in dxmt/BUILD as the runner's DXMT (add-dxmt.sh's
+# default).
 # Needs Xcode, mingw-w64, cmake, ninja and uv.
 # Usage: scripts/build-dxmt.sh [--record] <dxmt-checkout>
 set -eu
-case "${1:-}" in -h|--help|"") sed -n 2,10p "$0" | sed 's/^# //'; exit 0;; esac
+case "${1:-}" in -h|--help|"") sed -n 2,12p "$0" | sed 's/^# //'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
 RECORD=; [ "$1" != --record ] || { RECORD=1; shift; }
 SRC=$(cd "$1" && pwd)
@@ -57,6 +59,16 @@ if [ -n "$RECORD" ]; then
   [ -n "$(git -C "$SRC" branch -r --contains "$sha")" ] || { echo "$sha isn't pushed; --record builds only a pushed commit" >&2; exit 1; }
 fi
 O=$BUILD_ROOT/build/dxmt
+if [ -n "$RECORD" ]; then
+  # the release build: the commit itself, from a tree on the build volume
+  R=$BUILD_ROOT/src/dxmt
+  [ -d "$R/.git" ] || git clone --no-checkout "https://github.com/$repo.git" "$R"
+  git -C "$R" fetch --quiet "$SRC" "$sha"
+  git -C "$R" checkout --quiet --force --detach "$sha"
+  git -C "$R" submodule update --init --depth 1
+  SRC=$R
+  O=$BUILD_ROOT/build/dxmt-record
+fi
 OPTS=(-Denable_d3d9=true -Dwine_build_path="$WINE_BUILD" --buildtype release --prefix "$O/install" --strip)
 cd "$SRC"
 [ -f "$O/build64/build.ninja" ] || "${MESON[@]}" setup --cross-file build-win64.txt -Denable_nvapi=true \
@@ -73,6 +85,7 @@ echo "$repo $sha$([ "${name%-dirty}" = "$name" ] || echo " with local changes")"
 (cd "$D" && find . -type f ! -name SHA256SUMS | sort | xargs shasum -a 256 > SHA256SUMS)
 echo "built $D"
 if [ -n "$RECORD" ]; then
+  "$ROOT/scripts/check-paths.py" "$D" "$(id -un)" || { echo "$D names a home folder; not recorded" >&2; exit 1; }
   {
     echo "# DXMT build in use (scripts/build-dxmt.sh --record on this Mac; scripts/add-dxmt.sh installs it)"
     echo "source: $repo $sha"

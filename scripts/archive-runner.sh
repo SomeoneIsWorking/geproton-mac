@@ -1,10 +1,9 @@
 #!/bin/bash
 # Pack a packaged runner as the release asset, <out-dir>/<name>.tar.gz with <name>.sha512sum, after
-# checking that no file in it names a home folder or this user. The one path under /Users/ allowed is
-# GitHub's build machine, which DXMT's CI build records in winemetal.so.
+# checking that no file in it names a home folder or this user.
 # Usage: scripts/archive-runner.sh [runner-dir] [out-dir]
 set -eu
-case "${1:-}" in -h|--help) sed -n 2,5p "$0" | sed 's/^# //'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n 2,4p "$0" | sed 's/^# //'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
 R=${1:-$BUILD_ROOT/dist/GE-Proton11-12-macos-x86_64}
 OUT=${2:-$BUILD_ROOT/dist/release}
