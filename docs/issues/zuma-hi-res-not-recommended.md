@@ -1,6 +1,6 @@
 # Zuma's Revenge calls Hi-Res "not recommended" and drops back to low resolution
 
-Status: open. openSU's record: issue 273, `docs/issues/zuma-hi-res-not-recommended-mac.md`.
+Status: fixed in GE-Proton11-12-macos-9, waiting on the user's check on the Air. openSU's record: issue 273, `docs/issues/zuma-hi-res-not-recommended-mac.md`.
 
 The user, 2026-12-09 on the MacBook Air, in openSU on GE-Proton11-12-macos-7: Zuma's options say
 "[quote removed]"
@@ -39,5 +39,6 @@ Measured with `scratch/d3d9/adapter_probe.c`-style probes (32-bit, through `desk
 - The card counts as supported now, so after its five Direct3D 7 test scenes the game switches to its
   own D3D9 renderer on DXMT's `d3d9.dll`. It makes no more DirectDraw calls (no `Blt`/`Flip`).
 - That renderer shows nothing: one probe frame in ~75 s, entirely black, and no d3d9 warning.
-  Not yet traced: DXMT's d3d9 logs no calls. The issue stays open until the D3D9 path draws the
-  title and Hi-Res holds.
+  Then traced: not black but loading, 285 s by the game's own "Resource Loading Time", spent in
+  Rosetta's x87 emulation. DXMT efa11cc builds 32-bit with SSE float math: loading 88 s, then the
+  hi-res widescreen title in 3D, `HiRes` 1 after the run, `Test3D\Warning` "".

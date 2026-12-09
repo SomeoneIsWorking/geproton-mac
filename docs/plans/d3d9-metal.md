@@ -1,6 +1,6 @@
 # D3D9 (and DirectDraw) on Metal through DXMT
 
-Status: milestones 1-8 done (2026-12-09), milestone 9 (D3D8) in progress. Design below; milestones at the end.
+Status: milestones 1-9 done (2026-12-09). Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
 (`docs/issues/zuma-revenge-white-screen.md`): "[quote removed]". Asked why the first attempt
@@ -326,3 +326,9 @@ DXMT's own ddraw (4), which was in progress.
    the title screen. What the D3D9 renderer is waiting on isn't known: DXMT's d3d9 has no per-call
    trace (ddraw has one, b7bfcd8), so the next step is that trace, then one run. Until the D3D9 path
    draws, a runner with this `d3d8.dll` shows Zuma's Revenge black.
+   Not black, slow: with `WINEDEBUG=+debugstr` the game logs "[quote removed]" (ms) on
+   the D3D9 path against 33579 in software, and `sample` showed its busy thread almost entirely in
+   Rosetta's runtime routines (x87 emulation). DXMT's 32-bit build used mingw's x87 default; with SSE
+   float math (dxmt efa11cc) loading takes 88420 ms and the game reaches its title at 1280x720 in 3D
+   (probe frame 2520: the widescreen hi-res title, animated), with `HiRes` 1 and `Test3D\Warning` "".
+   The rest of the 88 s is taken to be the game decoding its hi-res art under Rosetta; not traced.
