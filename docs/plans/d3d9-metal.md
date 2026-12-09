@@ -172,6 +172,31 @@ process's last present isn't saved (2026-12-08, `d3d9_fixed_function.c` presents
 - Test runs use the same mechanism, plus the embed hold that keeps the window behind and unfocused
   (`tests/desktop_run.py`).
 
+Cause of the user's black screen (2026-12-08, "[quote removed]"
+): outside Painted Wall, a game's mode change goes `display.c:macdrv_ChangeDisplaySettings`
+-> `macdrv_set_display_mode` -> `cocoa_app.m:setMode:forDisplay:`, which switches the real display
+and calls `CGCaptureAllDisplays`.
+
+How it's built in winemac (Wine fork):
+
+- One emulated display serves both cases. Embedded, its size comes from Painted Wall; on the plain
+  desktop it's the main display's size. A mode change only records the mode, which Wine then
+  reports as one primary display of that size (modes: the common sizes that fit, plus the display's
+  own). Asking for the display's own size ends the emulation and the real displays are reported
+  again. The real-switch and capture code goes.
+- A top-level window that isn't embedded, has no title bar, and whose Wine rect covers Wine's
+  primary screen is presented: it gets a title bar, close, minimise and resize, full-screen primary
+  behaviour, an aspect ratio locked to its Wine size, and a frame of that size scaled down to fit
+  the main screen's visible area, centred. Wine's rect for it never changes from the Mac side: the
+  window's moves and resizes aren't sent back.
+- Its content view's bounds are the Wine size, so every subview (DXMT's Metal view, GL views) and
+  the window surface scale with the window.
+- Mouse positions, cursor warps and clip rects pass through the presented window's mapping (Mac
+  content rect <-> Wine rect) in one place; a window that isn't presented maps 1:1 as before.
+- `WINEMAC_BACKGROUND=1` holds a plain-desktop run behind the user's windows as the embed does:
+  normal level, clicks pass through, never key or main, no activation, no cursor warp, clip or hide.
+  `tests/desktop_run.py --plain` runs that way, without the virtual desktop and the embed socket.
+
 ## Milestones (each proved with a frame from the probe or a test program's known pixels)
 
 The user, 2026-12-08 on the Mac, after this session was stopped by accident: "[quote removed]"
