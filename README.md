@@ -235,6 +235,15 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-5`: DirectDraw and D3D9 on Metal through DXMT's own front ends (no
+  dxwrapper, no OpenGL): Wine `2b2c463c` (full-screen games outside Painted Wall open as a titled,
+  resizable window of the game's size; embedded windows keep their position under the menu bar),
+  DXMT `a8afc724` built on this Mac (d3d9 with SM1-3 shaders, ddraw, emulated 16-bit modes), FNA as
+  in -4. Built on the build volume at geproton-mac `1061e3c`; no file names a home folder (1911
+  checked). Measured 2026-12-09 from the unpacked tarball: `d3d9_shaders.c` (20 checks) and
+  `d3d9_fixed_function.c` (24) pass; Zuma's Revenge shows its title in an 800x600 window on the
+  plain desktop; Snakebird (Unity 4, d3d9) shows its title menu.
+  sha256 `a18382c42c173fc45ee08d68b018c13b43dd3314eaaab8da6d1d8c2af88a4a35`.
 - `GE-Proton11-12-macos-4`: Wine `c3d20419` with `winedmo` on an LGPL FFmpeg 8.0.1, so Media Foundation
   decodes WMV; DXMT 0df86108; FNA from the user's fork `6ad3ae5` (XNA's non-public
   `GraphicsAdapter.IsProfileSupported` overload, `.wmv` through Media Foundation) with `fna/fna-launch.exe`,
