@@ -8,9 +8,6 @@ import os
 import re
 import sys
 
-# DXMT is built on GitHub's macOS runners; its __FILE__ strings name that machine's checkout.
-ALLOWED = b"/Users/runner/work/geproton-mac/"
-
 
 def main() -> int:
     if len(sys.argv) not in (2, 3) or sys.argv[1] in ("-h", "--help"):
@@ -18,7 +15,7 @@ def main() -> int:
         return 2
     folder = sys.argv[1]
     user = (sys.argv[2] if len(sys.argv) == 3 else getpass.getuser()).encode()
-    found, allowed, files = [], 0, 0
+    found, files = [], 0
     for top, dirs, names in os.walk(folder):
         for name in names + dirs:
             path = os.path.join(top, name)
@@ -35,15 +32,12 @@ def main() -> int:
             # Paths are stored as bytes or as UTF-16 (PE resources).
             for needle in (b"/Users/", "/Users/".encode("utf-16-le")):
                 for match in re.finditer(re.escape(needle), data):
-                    if data.startswith(ALLOWED, match.start()):
-                        allowed += 1
-                    else:
-                        found.append(f"{path}: {data[match.start():match.start() + 100]!r}")
+                    found.append(f"{path}: {data[match.start():match.start() + 100]!r}")
             if user.decode().encode("utf-16-le") in data:
                 found.append(f"{path}: names {user.decode()} (UTF-16)")
     for line in found[:40]:
         print(line, file=sys.stderr)
-    print(f"checked {files} files: {len(found)} bad, {allowed} CI paths allowed ({ALLOWED.decode()})")
+    print(f"checked {files} files: {len(found)} bad")
     return 1 if found else 0
 
 
