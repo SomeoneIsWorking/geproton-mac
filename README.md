@@ -243,6 +243,14 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-9`: Direct3D 8 on Metal (DXMT's `d3d8.dll` on its d3d9, from DXVK's d3d8)
+  and SSE float math in 32-bit DXMT: DXMT `efa11cc1`; Wine as in -8, FNA as in -4. Built on the
+  build volume at geproton-mac `6220a9d`; no file names a home folder (1913 checked). Measured
+  2026-12-09 from the unpacked tarball: `d3d8_triangle.c` (i386, x86_64), `d3d9_triangle.c`,
+  `d3d9_fixed_function.c` and `d3d9_shaders.c` (i386) pass, `d3d9_textures.c` 13 of 13; Zuma's
+  Revenge passes its card test (`Test3D\Warning` ""), loads in 63 s on its D3D9 renderer and shows
+  the hi-res widescreen title in 3D with `HiRes` still 1 (issue 273).
+  sha256 `4dc4ba3415d7af986c68800698742115854d5b00c07a04ebe83e7c4c2c6279bc`.
 - `GE-Proton11-12-macos-8`: embedded cursor from one source per move (openSU issue 274): Wine
   `03e3fa1b`; d3d9 and ddraw name `winemetal.dll` as the driver file: DXMT `4d2243bb`; FNA as in -4.
   Built on the build volume at geproton-mac `1db3ed4`; no file names a home folder (1911 checked).
