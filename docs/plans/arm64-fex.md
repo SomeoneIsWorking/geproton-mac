@@ -14,6 +14,7 @@ The user, 2026-12-09 on the Mac:
 .
 - "[quote removed]" (`SomeoneIsWorking/x86port`).
 - On x86port being 32-bit only: "[quote removed]".
+- On 64-bit code running as ARM64EC: "[quote removed]"
 
 ## The problem
 
@@ -299,3 +300,11 @@ The biggest unknowns:
   x86port is 32-bit today and gets extended to x86-64 (the user's call). 64-bit code under arm64 Wine runs as
   ARM64EC, so a 64-bit x86port also needs an ARM64EC emulator DLL (the seam `libarm64ecfex.dll`
   uses), with calls crossing between emulated x64 and native ARM64EC code.
+- 64-bit without ARM64EC (the user's question). The alternative is the 32-bit WoW64 shape applied to
+  64-bit: the process's whole PE side (the game and Wine's own x86-64 PE DLLs, DXMT's PE side
+  included) runs inside x86port, and only Wine's unix side (ntdll's unix half, winemac, winemetal)
+  is native arm64, crossed at syscalls and unix calls. One seam instead of ARM64EC's per-call
+  interop; Wine's PE DLLs run emulated instead of native. Upstream Wine has no x86-64-PE over
+  aarch64-unix mode: the fork needs a loader for it, the syscall and unix-call dispatch from the
+  emulator, and mapping between x64 `CONTEXT` and the host's signals and exceptions. 64-bit Windows
+  structures keep their layout on both sides, so the 32-bit WoW64 thunking isn't needed.
