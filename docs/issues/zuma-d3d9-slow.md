@@ -69,3 +69,17 @@ dialog counts down in its update loop (0x486820), so at below 1 fps the user can
   here. To check: the user's run with `DXMT_LOG_LEVEL=trace` (the game log in
   `$TMPDIR/openSU/games/`) gives the per-present breakdown, and play past the title screen, which
   the test runs can't reach.
+
+## Whose cost it is, 2026-12-09
+
+- While the user's game ran in openSU on -9: 38% of memory free, the game at 99% CPU with 138 MB
+  resident, the busy thread almost entirely in one Rosetta runtime routine (`sample`, three times).
+  So it is computing, not paging. `libRosettaRuntime` has no symbols, so the routine can't be named.
+- DXMT's own draw path is cheap in 32-bit: 2000 textured `DrawPrimitiveUP` quads a frame, a texture
+  switch per quad, run at 80 fps (99 in 64-bit).
+- The same game, Wine and Rosetta with Wine's own d3d8 and d3d9 (wined3d over OpenGL) in a throwaway
+  runner copy, the card test passed by an empty dated `aticfx32.dll` added for that run and removed:
+  the D3D9 renderer didn't finish loading in 150 s and `trace:fps` read 0.00 fps.
+- So the cost is the game's own 32-bit code on its D3D9 path under Rosetta, not DXMT. The software
+  path did far less of that work. What in the game's code is slow isn't traced: its copies are SSE2
+  (`movdqa`), not x87; it has 85 x87 `fistp` float-to-integer conversions.
