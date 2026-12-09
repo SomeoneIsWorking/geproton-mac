@@ -189,6 +189,12 @@ x86_64 `wine` already is the 64-bit loader), `wineopenxr` (no OpenXR loader on m
     above openSU and every app. Embedded windows are now held at level 0, let clicks through and
     never become key; measured at layer 0, alpha 0, hosted live, openSU still the front app.
     `WINEMAC_EMBED_TEST=hello-only` says hello and nothing else, for openSU's fallback.
+- 2026-12-09: one cursor source per move (openSU issue 274, Wine `03e3fa1b`). openSU sends both
+  `mouse` and `relative` (game-window points) for each move while a game hides its cursor; winemac
+  applies `relative` only while the game captures the cursor (ClipCursor, or a hidden cursor it
+  warps) and `mouse` otherwise, moves its cursor with the relative motion and keeps the fraction.
+  `client.py --cursor` with `embed_input.c`: all 7 clicks land where expected (on -7, the 3 captured
+  ones landed at the last absolute point instead).
 - 2026-12-05: XNA videos. `winedmo` is built against an LGPL FFmpeg 8.0.1 (`build-deps.sh`), so
   Media Foundation decodes WMV, and the FNA fork plays a game's own `.wmv` through Media Foundation's
   Source Reader. Dust: An Elysian Tail through fumarole on this runner played its 15 s splash to the

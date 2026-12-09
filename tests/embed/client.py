@@ -1,29 +1,35 @@
-#!/usr/bin/env python3 -I
 """Stand-in for openSU's side of the embedding socket (openSU docs/plans/mac-wine-embed.md).
 
-  client.py [--tools DIR] [--screen WxH] [--seconds N] [--inputs] [--inputs-at S] -- <command...>
+  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor]
+      [--inputs-at S] -- <command...>
 
-Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set, prints every message
-winemac sends ("<-") and what it sends back ("->"). It answers hello with the screen size, hosts the
-first window (the next one if it goes away) that reports a context with DIR/host (a CALayerHost), checks that the hosted picture
-changes (DIR/avg on three captures of the host window only, 3 s after it
-appears and again 8 s before the end), and with --inputs sends focus, the
-keys a and b, a left click at (50,60), a wheel click down, then a screen change to 1600x900 and a right
-click at (10,10). The command's own output is printed at
-the end. DIR is where host and avg from tests/embed were built. EMBED_KEEP=1 keeps the captures in the
-work directory.
+Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set and prints every message
+winemac sends ("<-") and what it sends back ("->"). It answers hello with the screen size. It hosts
+nothing and captures nothing; the picture is checked through the frame probe (tests/desktop_run.py).
+
+--inputs-at S seconds after the first window reports a context, it sends one script to that window:
+  --inputs  focus, the keys a and b, a left click at (50,60), a wheel click down, a screen change to
+            1600x900 and a right click at (10,10);
+  --cursor  each move as openSU sends it while the game hides its cursor, both "mouse" and
+            "relative" (game-window points), with tests/embed_input.c's keys switching the game's
+            cursor state between checkpoints. Each checkpoint is a left click; the program prints
+            where it landed, and this prints the expected place ("expect click at X,Y").
+The command's own output is printed at the end. Exits 0 when the command ran.
 """
 import argparse, json, os, select, socket, subprocess, sys, tempfile, time
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--tools", default=os.environ.get("EMBED_TOOLS", "."))
-ap.add_argument("--screen", default="1280x720")
-ap.add_argument("--seconds", type=float, default=25)
-ap.add_argument("--inputs", action="store_true")
-ap.add_argument("--inputs-at", type=float, default=3, help="seconds after the window is hosted")
-ap.add_argument("cmd", nargs=argparse.REMAINDER)
+ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+ap.add_argument("--screen", default="1280x720", help="the screen size sent in answer to hello")
+ap.add_argument("--seconds", type=float, default=25, help="end the command after this long")
+mode = ap.add_mutually_exclusive_group()
+mode.add_argument("--inputs", action="store_true", help="send focus, keys, clicks, the wheel and a screen change")
+mode.add_argument("--cursor", action="store_true", help="check that each move is applied once (see above)")
+ap.add_argument("--inputs-at", type=float, default=3, help="seconds after the first window reports a context")
+ap.add_argument("cmd", nargs=argparse.REMAINDER, help="the command to run, after --")
 a = ap.parse_args()
 cmd = a.cmd[1:] if a.cmd and a.cmd[0] == "--" else a.cmd
+if not cmd:
+    ap.error("no command")
 sw, sh = (int(v) for v in a.screen.split("x"))
 
 work = tempfile.mkdtemp(prefix="emb", dir=os.environ.get("EMBED_WORK"))
@@ -37,8 +43,7 @@ game = subprocess.Popen(cmd, env=dict(os.environ, OPENSU_EMBED_SOCKET=path), std
 print(f"socket {path}, game pid {game.pid}", flush=True)
 
 conns, bufs = [], {}
-host = hosted = hosted_size = inputs_at = late_at = None
-hosted_gone = False
+target = inputs_at = None
 start = time.time()
 
 
@@ -47,53 +52,17 @@ def send(c, msg):
     c.sendall((json.dumps(msg) + "\n").encode())
 
 
-pids = []
-
-
-def check_game_windows():
-    winid = os.path.join(a.tools, "winid")
-    if not os.path.exists(winid):
-        return
-    for pid in pids:
-        r = subprocess.run([winid, str(pid)], capture_output=True, text=True)
-        for line in r.stdout.splitlines():
-            print(f"game window pid {pid}: {line}", flush=True)
-
-
-def check_host():
-    check_game_windows()
-    wid = None
-    for _ in range(40):
-        try:
-            for line in open(os.path.join(work, "host.out")):
-                if " window " in line:
-                    wid = line.split(" window ")[1].split()[0]
-        except FileNotFoundError:
-            pass
-        if wid:
-            break
-        time.sleep(0.1)
-    if not wid:
-        print("host window not found", flush=True)
-        return
-    for i in range(3):
-        png = os.path.join(work, f"cap{i}.png")
-        subprocess.run(["screencapture", "-x", "-o", f"-l{wid}", png])
-        r = subprocess.run([os.path.join(a.tools, "avg"), png], capture_output=True, text=True)
-        print("hosted picture", r.stdout.strip(), flush=True)
-        if os.environ.get("EMBED_KEEP"):
-            os.replace(png, os.path.join(work, f"hosted{int(time.time() - start)}-{i}.png"))
-        else:
-            os.unlink(png)
-        time.sleep(0.7)
+def key(c, code, ch):
+    send(c, {"key": {"down": True, "keycode": code, "chars": ch, "modifiers": 0, "repeat": False}})
+    send(c, {"key": {"down": False, "keycode": code, "chars": ch, "modifiers": 0, "repeat": False}})
+    time.sleep(0.5)
 
 
 def do_inputs(c, window):
     send(c, {"focus": True})
     time.sleep(0.3)
     for code, ch in ((0, "a"), (11, "b")):
-        send(c, {"key": {"down": True, "keycode": code, "chars": ch, "modifiers": 0, "repeat": False}})
-        send(c, {"key": {"down": False, "keycode": code, "chars": ch, "modifiers": 0, "repeat": False}})
+        key(c, code, ch)
     send(c, {"mouse": {"window": window, "x": 50, "y": 60, "buttons": 0}})
     send(c, {"mouse": {"window": window, "x": 50, "y": 60, "buttons": 1}})
     send(c, {"mouse": {"window": window, "x": 50, "y": 60, "buttons": 0}})
@@ -103,6 +72,42 @@ def do_inputs(c, window):
     time.sleep(0.5)
     send(c, {"mouse": {"window": window, "x": 10, "y": 10, "buttons": 2}})
     send(c, {"mouse": {"window": window, "x": 10, "y": 10, "buttons": 0}})
+
+
+def do_cursor(c, window):
+    """The client area starts at the window's content origin; embed_input prints clicks in client coords."""
+    def move(x, y, dx, dy):
+        send(c, {"mouse": {"window": window, "x": x, "y": y, "buttons": 0}})
+        send(c, {"relative": {"dx": dx, "dy": dy}})
+
+    def click(x, y, expect):
+        send(c, {"mouse": {"window": window, "x": x, "y": y, "buttons": 1}})
+        send(c, {"mouse": {"window": window, "x": x, "y": y, "buttons": 0}})
+        print(f"expect click at {expect[0]},{expect[1]}", flush=True)
+        time.sleep(0.5)
+
+    send(c, {"focus": True})
+    time.sleep(0.5)
+    move(50, 60, 5, 5)                    # cursor shown, not captured: the position only
+    click(50, 60, (50, 60))
+    key(c, 4, "h")                        # the game hides its cursor (ShowCursor FALSE), no capture
+    move(70, 80, 3, 3)
+    click(70, 80, (70, 80))
+    key(c, 8, "c")                        # the game clips the cursor to its client area
+    move(0, 0, 2.5, 2.5)                  # relative only; fractions carry: 2 then 3
+    move(0, 0, 2.5, 2.5)
+    click(0, 0, (75, 85))
+    move(0, 0, -1000, 0)                  # held at the clip's left edge
+    click(0, 0, (0, 85))
+    key(c, 32, "u")                       # clip released, still hidden: the position again
+    move(20, 30, 9, 9)
+    click(20, 30, (20, 30))
+    key(c, 13, "w")                       # the hidden cursor warped to (100,100): mouselook capture
+    move(0, 0, 4, 0)
+    click(0, 0, (104, 100))
+    key(c, 1, "s")                        # cursor shown: capture ends
+    move(30, 40, 7, 7)
+    click(30, 40, (30, 40))
 
 
 try:
@@ -124,41 +129,21 @@ try:
                 print("<-", line.decode(), flush=True)
                 msg = json.loads(line)
                 if "hello" in msg:
-                    pids.append(msg.get("pid"))
                     send(s, {"screen": {"width": sw, "height": sh, "scale": 2}})
-                elif msg.get("gone") and hosted and hosted[1] == msg["window"]:
-                    hosted_gone = True
-                elif msg.get("context") and (hosted is None or hosted_gone or (hosted[1] == msg["window"] and
-                                                               hosted_size != (msg["width"], msg["height"]))):
-                    hosted_gone = False
-                    if host and host.poll() is None:
-                        host.terminate()
-                        host.wait()
-                    first = hosted is None
-                    hosted = (s, msg["window"])
-                    hosted_size = (msg["width"], msg["height"])
-                    env = dict(os.environ, HOST_FIT=f'{msg["width"]}x{msg["height"]}')
-                    host = subprocess.Popen([os.path.join(a.tools, "host"), str(msg["context"]),
-                                             str(int(a.seconds - (time.time() - start)) + 1)], env=env,
-                                            stdout=open(os.path.join(work, "host.out"), "w"), stderr=subprocess.STDOUT)
-                    if not first:
-                        continue
+                elif msg.get("context") and target is None:
+                    target = (s, msg["window"])
                     inputs_at = time.time() + a.inputs_at
-                    late_at = start + a.seconds - 8 if a.seconds >= 20 else None
         if inputs_at and time.time() >= inputs_at:
             inputs_at = None
-            check_host()
             if a.inputs:
-                do_inputs(*hosted)
-        if late_at and time.time() >= late_at:
-            late_at = None
-            print("late check:", flush=True)
-            check_host()
+                do_inputs(*target)
+            elif a.cursor:
+                do_cursor(*target)
 finally:
     time.sleep(1)
-    for p in (host, game):
-        if p and p.poll() is None:
-            p.terminate()
+    if game.poll() is None:
+        game.terminate()
+        game.wait()
     out.close()
     print("game output:", flush=True)
     sys.stdout.write(open(path + ".out").read())
