@@ -6,7 +6,8 @@ Status: parked by the user, 2026-12-09 on the Mac: "[quote removed]". Research d
 
 The user, 2026-12-09 on the Mac:
 
-- After Zuma's Revenge's D3D9 path was traced to the game's own x87 code under Rosetta 2
+- After Zuma's Revenge's D3D9 path was blamed on the game's own x87 code under Rosetta 2 (a claim
+  withdrawn 2026-12-10, the user: "[quote removed]")
   (`docs/issues/zuma-d3d9-slow.md`): "[quote removed]"
 .
 - On FEX's 16 KB page problem: "[quote removed]".

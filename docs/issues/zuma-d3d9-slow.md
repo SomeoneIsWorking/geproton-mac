@@ -1,8 +1,13 @@
 # Zuma's Revenge on its D3D9 renderer boots slowly and runs below 1 fps
 
-Status: open. The read-back cost in d3d9 is fixed (DXMT fccf1d6) and the test runs' 1 s stalls were
-the frame probe's (DXMT 3cec9c1). What's left is the game's own x87 code under Rosetta. The user's
-below-1-fps isn't reproduced, and the Hi-Res revert isn't checked yet.
+Status: open, cause unknown. The read-back cost in d3d9 is fixed (DXMT fccf1d6) and the test runs'
+1 s stalls were the frame probe's (DXMT 3cec9c1). The user's below-1-fps isn't reproduced, and the
+Hi-Res revert isn't checked yet.
+
+The user, 2026-12-10 on the Mac: "[quote removed]"
+. Rosetta is not the cause: the test runs reach 27-29 fps on the same Rosetta, and the
+x87 figure below is a microbenchmark, never tied to the user's run. "[quote removed]" stays as
+measurements only; its conclusion is withdrawn.
 
 The user, 2026-12-09 on the Mac, in openSU on GE-Proton11-12-macos-9, after the D3D8 change sent
 Zuma's Revenge to its D3D9 renderer: "[quote removed]", then "[quote removed]" and "[quote removed]".
@@ -124,6 +129,6 @@ dialog counts down in its update loop (0x486820), so at below 1 fps the user can
   `fistp` runs 150 times slower than the same loop in SSE under the runner (7.4 s against 48 ms for
   20 million rounds), the same at every x87 precision setting, so d3d9's precision control (which
   DXMT doesn't set) wouldn't change it. Caveat: a microbenchmark, not the game's own loop.
-- So the cost is the game's own 32-bit code on its D3D9 path under Rosetta, not DXMT. The software
+- Withdrawn 2026-12-10 (see Status): this inferred the cost was the game's own 32-bit code under Rosetta, not DXMT. The software
   path did far less of that work. What in the game's code is slow isn't traced: its copies are SSE2
   (`movdqa`), not x87; it has 85 x87 `fistp` float-to-integer conversions.
