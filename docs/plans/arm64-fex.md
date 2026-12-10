@@ -7,22 +7,21 @@ Status: parked by the user, 2026-12-09 on the Mac: the work needs a more capable
 The user, 2026-12-09 on the Mac:
 
 - After Zuma's Revenge's D3D9 path was blamed on the game's own x87 code under Rosetta 2 (a claim
-  the user rejected on 2026-12-10)
-  (`docs/issues/zuma-d3d9-slow.md`): x87 code should be translated to the host CPU rather than
-  emulated, even at a loss of precision.
-- On FEX's 16 KB page problem: FEX can be modified to work around it.
-- On the other macOS blockers below: acceptable, and running on arm64 is better since
-  Rosetta is to be dropped anyway; none of it may be specific to Zuma.
-- Another option is the user's own x86port (`SomeoneIsWorking/x86port`).
+  withdrawn 2026-12-10 after the user rejected it)
+  (`docs/issues/zuma-d3d9-slow.md`): x87 should be translated to the host CPU's floating point, not
+  emulated, whatever precision is lost.
+- On FEX's 16 KB page problem: FEX can be modified to handle it.
+- On the other macOS blockers below: they are acceptable, and running on arm64 is preferred since
+  the aim is to drop Rosetta; none of this work may be specific to Zuma.
+- Another route is the user's own x86port (`SomeoneIsWorking/x86port`).
 - On x86port being 32-bit only: that can be changed.
-- On 64-bit code running as ARM64EC: the runner could avoid doing that.
-- No Apple developer membership will be bought (2026-12-09): the restricted entitlement
+- On 64-bit code running as ARM64EC: consider making it not run as ARM64EC.
+- No Apple developer membership will be taken (2026-12-09): the restricted entitlement
   `com.apple.developer.cross-architecture-support` is out, and with it macOS's 4 KB page mode, the
   x18 API's entitlement-gated parts and per-thread hardware TSO. The runner works on 16 KB pages,
   keeps x18 through the fork's own TEB handling, and orders memory without hardware TSO.
-- Wine itself could be dropped, since some games (xmen2, bl2) already run without it on their own
-  native layers; a generic native layer would take its place
-  (2026-12-09): a title-neutral native Win32 layer over x86port in place of Wine, generalising
+- Wine could be dropped as well, since xmen2 and bl2 already run without it on their own native
+  layers; build one generic native layer instead (2026-12-09): a title-neutral native Win32 layer over x86port in place of Wine, generalising
   what those ports' own layers do.
 
 ## The problem
@@ -170,7 +169,7 @@ booting it with 4 KB needs hacks because the IOMMUs only take 16 KB pages
 [muvm](https://github.com/AsahiLinux/muvm),
 [Asahi broken software](https://asahilinux.org/docs/sw/broken-software/)). On macOS the process
 runs in 4 KB page mode through Wine's `posix_spawnattr_set_4k_page_size_np()`, so FEX sees 4 KB pages
-and **needs no 16 KB mod**. The user's proposal to modify FEX for it is unnecessary while the
+and **needs no 16 KB mod**. The user's proposed FEX modification is unnecessary while the
 entitlement is available. Hadron's 64 KB guard patches cover the 16 KB case if it ever comes back.
 
 **JIT memory** (confirmed). `pthread_jit_write_protect_np()`, `pthread_jit_write_protect_supported_np()`

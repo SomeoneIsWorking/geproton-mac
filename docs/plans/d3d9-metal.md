@@ -3,8 +3,8 @@
 Status: milestones 1-9 done (2026-12-09). Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
-(`docs/issues/zuma-revenge-white-screen.md`), ruled out OpenGL, asked why the first attempt
-ran through Vulkan rather than Metal, and then asked for Metal.
+(`docs/issues/zuma-revenge-white-screen.md`), ruled out OpenGL, asked why the first attempt ran
+through Vulkan rather than Metal, and then asked for Metal.
 
 So D3D9 games draw on Metal directly through our DXMT fork (SomeoneIsWorking/dxmt), built from
 source on this Mac (`scripts/build-dxmt.sh`), with no OpenGL and no Vulkan in the path. wined3d's Vulkan renderer over MoltenVK was
@@ -13,8 +13,7 @@ tried first and is dropped as the target.
 # Games run in a resizable Mac window
 
 The user, 2026-12-08 on the Mac: game windows should be windowed and resizable, so the Mac's own
-full screen can be used on them; this matters less for games launched from
-openSU, but still holds.
+full screen can be used on them; this matters less for games launched from openSU, but still holds.
 
 - A game that asks for exclusive full screen or a mode change gets an ordinary window instead. It's
   resizable, and its picture scales to the window's size.
@@ -191,8 +190,8 @@ presents are saved as three frames. A run ended by killing the process still los
 - The picture scales to the window.
 - Test runs keep the windows behind the user's and unfocused (`tests/desktop_run.py`).
 
-Cause of the user's black screen (2026-12-08: the game blacked out the whole screen and could
-not be switched away from): a full-screen game window covers the real monitor (above), and winemac showed it as a
+Cause of the user's black screen (2026-12-08, the whole screen went black and could not be switched
+away from): a full-screen game window covers the real monitor (above), and winemac showed it as a
 borderless window over the whole screen at `NSStatusWindowLevel + 1` while the game was active
 (`cocoa_window.m:minimumLevelForActive`), above the menu bar and the Dock.
 
