@@ -2,7 +2,7 @@
 
 Status: open. openSU's record of the same problem: `docs/issues/zuma-revenge-white-screen-mac.md`.
 
-The user, 2026-12-08 on the Mac: "[quote removed]", then "[quote removed]".
+The user, 2026-12-08 on the Mac, reported that Zuma's Revenge shows only a white screen on the Mac, and asked for a fix that does not use OpenGL.
 
 ## Observed
 
@@ -22,7 +22,7 @@ wined3d, which runs over OpenGL by default.
   reaches the screen.
 
 - The game's start-up 3D test failed under the Vulkan renderer too: `HKCU\Software\SteamPopCap\
-  ZumasRevenge\Test3D` `FailureReason="[quote removed]"`, written 2026-12-08 14:15 UTC
+  ZumasRevenge\Test3D` `FailureReason="Alpha blend Not Supported"`, written 2026-12-08 14:15 UTC
   during that run. After it the game loops on 2D DirectDraw set-up (cooperative level, display mode,
   surfaces, clipper, Blt, Lock, release), about once a second, and shows nothing.
 - The user then asked for Metal instead of Vulkan (`docs/plans/d3d9-metal.md`), so the wined3d
@@ -31,6 +31,6 @@ wined3d, which runs over OpenGL by default.
 
 ## Test runs
 
-The user, 2026-12-08 on the Mac: "[quote removed]"
-. A test run of the game on 2026-12-08 took the whole screen. Test runs now go through the
+The user, 2026-12-08 on the Mac, reported that running the game turned the whole screen black and left
+no way to switch away from it. A test run of the game on 2026-12-08 took the whole screen. Test runs now go through the
 windowed harness (see `CLAUDE.md`).

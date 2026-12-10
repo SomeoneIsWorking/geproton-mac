@@ -4,13 +4,13 @@ Status: open, cause unknown. The read-back cost in d3d9 is fixed (DXMT fccf1d6) 
 1 s stalls were the frame probe's (DXMT 3cec9c1). The user's below-1-fps isn't reproduced, and the
 Hi-Res revert isn't checked yet.
 
-The user, 2026-12-10 on the Mac: "[quote removed]"
-. Rosetta is not the cause: the test runs reach 27-29 fps on the same Rosetta, and the
-x87 figure below is a microbenchmark, never tied to the user's run. "[quote removed]" stays as
+The user, 2026-12-10 on the Mac, rejected the earlier claim that a slow Rosetta causes these
+problems. Rosetta is not the cause: the test runs reach 27-29 fps on the same Rosetta, and the
+x87 figure below is a microbenchmark, never tied to the user's run. "Whose cost it is" stays as
 measurements only; its conclusion is withdrawn.
 
 The user, 2026-12-09 on the Mac, in openSU on GE-Proton11-12-macos-9, after the D3D8 change sent
-Zuma's Revenge to its D3D9 renderer: "[quote removed]", then "[quote removed]" and "[quote removed]".
+Zuma's Revenge to its D3D9 renderer, reported a slow boot and under 1 fps, that the game wasn't in Hi-Res, and that the Hi-Res setting again doesn't stick but reverts.
 
 ## Known so far
 
@@ -102,8 +102,8 @@ dropped: 16.5 against 17.1 fps, inside the noise.
   calls `IDirectDraw2::GetAvailableVidMem` (popcapgame1.exe 0x5be010), and DXMT's ddraw reports
   512 MB.
 - The registry holds `HiRes`=1, `PreHiRes`=0, `NeedsConfirmation`=1: a Hi-Res switch that was never
-  confirmed. The game's "[quote removed]"
-dialog counts down in its update loop (0x486820), so at below 1 fps the user can't
+  confirmed. The game's "Are these new settings acceptible? They will revert automatically in %d
+  seconds..." dialog counts down in its update loop (0x486820), so at below 1 fps the user can't
   click Yes in time and it reverts. The test runs start at 960x600 (low-res art) and can't click,
   so whether Hi-Res sticks once confirmed at speed is still the user's check.
 

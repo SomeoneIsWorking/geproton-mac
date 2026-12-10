@@ -3,8 +3,8 @@
 Status: fixed in GE-Proton11-12-macos-9, waiting on the user's check on the Air. openSU's record: issue 273, `docs/issues/zuma-hi-res-not-recommended-mac.md`.
 
 The user, 2026-12-09 on the MacBook Air, in openSU on GE-Proton11-12-macos-7: Zuma's options say
-"[quote removed]"
-Then: "[quote removed]".
+"Hi-Res mode is not recommended for your machine, and could cause problems... Do you wish to enable
+it anyway?" Enabling it anyway didn't work: the setting reverted on its own.
 
 ## Cause
 

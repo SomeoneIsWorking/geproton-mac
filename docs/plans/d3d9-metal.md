@@ -3,8 +3,8 @@
 Status: milestones 1-9 done (2026-12-09). Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
-(`docs/issues/zuma-revenge-white-screen.md`): "[quote removed]". Asked why the first attempt
-ran through Vulkan: "[quote removed]", then "[quote removed]".
+(`docs/issues/zuma-revenge-white-screen.md`), ruled out OpenGL, asked why the first attempt ran
+through Vulkan rather than Metal, and then asked for Metal.
 
 So D3D9 games draw on Metal directly through our DXMT fork (SomeoneIsWorking/dxmt), built from
 source on this Mac (`scripts/build-dxmt.sh`), with no OpenGL and no Vulkan in the path. wined3d's Vulkan renderer over MoltenVK was
@@ -12,16 +12,15 @@ tried first and is dropped as the target.
 
 # Games run in a resizable Mac window
 
-The user, 2026-12-08 on the Mac: "[quote removed]"
-, then "[quote removed]"
-.
+The user, 2026-12-08 on the Mac: game windows should be windowed and resizable, so the Mac's own
+full screen can be used on them; this matters less for games launched from openSU, but still holds.
 
 - A game that asks for exclusive full screen or a mode change gets an ordinary window instead. It's
   resizable, and its picture scales to the window's size.
 - The green button and macOS full screen (its own Space) work on it, and Cmd-Tab always leaves it.
 - It never captures the display.
-- The user refined this, 2026-12-08 on the Mac: "[quote removed]"
-. So answering a game's full-screen
+- The user refined this, 2026-12-08 on the Mac: when a game requests full screen, the runner may do
+  what the green button does, but that is not required. So answering a game's full-screen
   request with macOS full screen (the green button's own path, a separate Space, no mode change, no
   display capture) is allowed but optional.
 - The d3d9 Metal path presents into a resizable window from the start; DXMT's D3D10/11 games
@@ -29,8 +28,8 @@ The user, 2026-12-08 on the Mac: "[quote removed]"
 
 # DirectDraw in DXMT itself, no dxwrapper
 
-The user, 2026-12-08 on the Mac, after Zuma's title showed through dxwrapper: "[quote removed]"
-.
+The user, 2026-12-08 on the Mac, after Zuma's title showed through dxwrapper, asked for the
+dxwrapper layer to go too if possible, so the game talks to DXMT directly.
 
 So DirectDraw 1-7 and Direct3D 1-7 become a `ddraw` front end in the DXMT fork, beside its d3d9,
 drawing through the same Metal core (renderer, command stream, fixed-function shaders) rather than
@@ -191,8 +190,8 @@ presents are saved as three frames. A run ended by killing the process still los
 - The picture scales to the window.
 - Test runs keep the windows behind the user's and unfocused (`tests/desktop_run.py`).
 
-Cause of the user's black screen (2026-12-08, "[quote removed]"
-): a full-screen game window covers the real monitor (above), and winemac showed it as a
+Cause of the user's black screen (2026-12-08, the whole screen went black and could not be switched
+away from): a full-screen game window covers the real monitor (above), and winemac showed it as a
 borderless window over the whole screen at `NSStatusWindowLevel + 1` while the game was active
 (`cocoa_window.m:minimumLevelForActive`), above the menu bar and the Dock.
 
@@ -219,9 +218,9 @@ How it's built in winemac (Wine fork):
 
 ## Milestones (each proved with a frame from the probe or a test program's known pixels)
 
-The user, 2026-12-08 on the Mac, after this session was stopped by accident: "[quote removed]"
-
-In this list those are milestones 5, 6 and 7, after
+The user, 2026-12-08 on the Mac, after this session was stopped by accident, asked to resume where
+it stopped: shaders (milestone 4), the menu-bar offset (milestone 5), then the runner release, with
+test runs kept windowed in the virtual desktop. In this list those are milestones 5, 6 and 7, after
 DXMT's own ddraw (4), which was in progress.
 
 1. Probe in the presenter. Done: SomeoneIsWorking/dxmt 05047f42; Tacklebox (D3D11) frame 240 shows
@@ -237,15 +236,15 @@ DXMT's own ddraw (4), which was in progress.
    `FailureReason` empty) and its title screen shows in a probe frame. Done 2026-12-08:
    SomeoneIsWorking/dxwrapper 6f13cad (release `dxwrapper-6f13cad`) with dxmt 741bd4b; through
    `tests/desktop_run.py 3620` Test3D records an empty `FailureReason` and no warning, and present
-   1260 shows the title screen ("[quote removed]"). Upstream's Dd7to9 only chains onto a real
+   1260 shows the title screen ("Click to continue"). Upstream's Dd7to9 only chains onto a real
    ddraw's procs, so as the runner's own `ddraw.dll` its exports stayed null and the game jumped to
    0; the fork sets them directly, as upstream does for dinputto8. Zuma creates a pixel shader
    (`stub CreatePixelShader`) and draws its title without it. The top 33 rows of its 800x600 back
    buffer are black, the size of winemac's menu-bar offset (milestone 5).
-4. DXMT's own `ddraw.dll` (see "[quote removed]"): Zuma's Test3D and title screen in a
+4. DXMT's own `ddraw.dll` (see "DirectDraw in DXMT itself"): Zuma's Test3D and title screen in a
    probe frame with no dxwrapper in the runner; then dxwrapper is removed. Done 2026-12-08: through
    `tests/desktop_run.py 3620` with dxmt 70c3873 and Wine b5b0967, present 900 shows the title
-   screen ("[quote removed]") at full 800x600; dxwrapper, its workflow and DXMT's CI build left
+   screen ("Click to continue") at full 800x600; dxwrapper, its workflow and DXMT's CI build left
    the repo, and the runner's DXMT is the local build recorded in `dxmt/BUILD`. The game drew it on
    its software DirectDraw path (Blt and Flip, no Direct3D device); its 3D path is still to be seen.
    DirectDraw surfaces done (steps 1-2 above). Direct3D 7 done (SomeoneIsWorking/dxmt 168b45a, `tests/ddraw/ddraw_d3d7.c`).
@@ -269,7 +268,7 @@ DXMT's own ddraw (4), which was in progress.
    macOS menu bar. Fixed for embedded windows (openSU and test runs) in Wine b5b0967: Cocoa
    no longer constrains their frame, so the popup stays at (0,0); the same 33 rows were missing
    from Zuma's frames through dxwrapper. Windows on the plain desktop done 2026-12-09 (Wine fork,
-   see "[quote removed]"): through `tests/desktop_run.py --plain`, `d3d9_fullscreen.c`
+   see "How it's built in winemac"): through `tests/desktop_run.py --plain`, `d3d9_fullscreen.c`
    passes, and its 800x600 window is shown at (335,153)-(1135,753) on the 1470x956 desktop with
    DXMT's view filling it (0,0)-(800,600). Zuma's Revenge (`tests/desktop_run.py 3620 --plain`) is
    presented scaled to fit at the real screen's size, then at 800x600 once it sets its mode. Probe
@@ -278,7 +277,7 @@ DXMT's own ddraw (4), which was in progress.
 7. Runner release with DXMT's d3d9 and ddraw. Done 2026-12-09: `GE-Proton11-12-macos-5` (see the
    README's Releases).
 8. The rest of d3d9, then the next runner release. The user, 2026-12-09 on the Mac (through the Mac
-   coordinator): "[quote removed]". In order: vertex textures, volume
+   coordinator), asked to resume the runner work if it still needs any. In order: vertex textures, volume
    textures and sRGB, each with a test in `tests/d3d9` and a game from the fumarole library that
    uses it where one exists; the shader vertex stage feeding fixed-function stages with a different
    `TEXCOORDINDEX`; then a release.
@@ -302,8 +301,8 @@ DXMT's own ddraw (4), which was in progress.
    on a 3D path.
    Released 2026-12-09 as `GE-Proton11-12-macos-6` (see the README's Releases).
 9. D3D8 off wined3d. The user, 2026-12-09 on the MacBook Air in openSU on -7 (openSU issue 273):
-   Zuma's options say "[quote removed]",
-   then "[quote removed]". Cause (`docs/issues/zuma-hi-res-not-recommended.md`):
+   Zuma's options say "Hi-Res mode is not recommended for your machine, and could cause problems...",
+   and enabling it anyway didn't work: it reverted on its own. Cause (`docs/issues/zuma-hi-res-not-recommended.md`):
    the game asks Wine's D3D8 (wined3d over OpenGL) for the card, whose driver file `aticfx32.dll`
    doesn't exist and whose "Apple M2" matches none of PopCap's names, so it runs in software and
    forces Hi-Res off. The fix: `src/d3d8` in the DXMT fork, ported from DXVK's d3d8 (zlib, copied
@@ -325,7 +324,7 @@ DXMT's own ddraw (4), which was in progress.
    found in System32 and dated.
    Zuma's Revenge on that build, 2026-12-09 (`tests/desktop_run.py 3620`, 90 s, `WINEDEBUG=+loaddll`,
    `DXMT_LOG_LEVEL=trace`): DXMT's `d3d8.dll` loads with its `d3d9.dll` and unloads after the test, and
-   `Test3D\Warning` is now empty (was "[quote removed]"). The five Direct3D 7 test
+   `Test3D\Warning` is now empty (was "Unsupported video card: Apple M2"). The five Direct3D 7 test
    scenes run through DXMT's ddraw as before. Then the game doesn't go back to DirectDraw: it loads
    `d3d9.dll` again for its own D3D9 renderer (`Sexy::D3D9Interface` in `popcapgame1.exe`) and makes no
    further ddraw call. In the remaining ~75 s, d3d9 logs no warning or stub, and the frame probe saved
@@ -333,7 +332,7 @@ DXMT's own ddraw (4), which was in progress.
    the title screen. What the D3D9 renderer is waiting on isn't known: DXMT's d3d9 has no per-call
    trace (ddraw has one, b7bfcd8), so the next step is that trace, then one run. Until the D3D9 path
    draws, a runner with this `d3d8.dll` shows Zuma's Revenge black.
-   Not black, slow: with `WINEDEBUG=+debugstr` the game logs "[quote removed]" (ms) on
+   Not black, slow: with `WINEDEBUG=+debugstr` the game logs "Resource Loading Time: 284902" (ms) on
    the D3D9 path against 33579 in software, and `sample` showed its busy thread almost entirely in
    Rosetta's runtime routines (x87 emulation). DXMT's 32-bit build used mingw's x87 default; with SSE
    float math (dxmt efa11cc) loading takes 88420 ms and the game reaches its title at 1280x720 in 3D

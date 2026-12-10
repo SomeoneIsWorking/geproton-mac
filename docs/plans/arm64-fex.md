@@ -1,28 +1,27 @@
 # Native arm64 runner with FEX: x87 translated to the host's floating point
 
-Status: parked by the user, 2026-12-09 on the Mac: "[quote removed]". Research done, nothing built.
+Status: parked by the user, 2026-12-09 on the Mac: the work needs a more capable Mac and much costlier AI subscriptions than are available. Research done, nothing built.
 
-## The user's words
+## The user's requests
 
 The user, 2026-12-09 on the Mac:
 
 - After Zuma's Revenge's D3D9 path was blamed on the game's own x87 code under Rosetta 2 (a claim
-  withdrawn 2026-12-10, the user: "[quote removed]")
-  (`docs/issues/zuma-d3d9-slow.md`): "[quote removed]"
-.
-- On FEX's 16 KB page problem: "[quote removed]".
-- On the other macOS blockers below: "[quote removed]"
-.
-- "[quote removed]" (`SomeoneIsWorking/x86port`).
-- On x86port being 32-bit only: "[quote removed]".
-- On 64-bit code running as ARM64EC: "[quote removed]"
-- "[quote removed]" (2026-12-09): the restricted entitlement
+  withdrawn 2026-12-10 after the user rejected it)
+  (`docs/issues/zuma-d3d9-slow.md`): x87 should be translated to the host CPU's floating point, not
+  emulated, whatever precision is lost.
+- On FEX's 16 KB page problem: FEX can be modified to handle it.
+- On the other macOS blockers below: they are acceptable, and running on arm64 is preferred since
+  the aim is to drop Rosetta; none of this work may be specific to Zuma.
+- Another route is the user's own x86port (`SomeoneIsWorking/x86port`).
+- On x86port being 32-bit only: that can be changed.
+- On 64-bit code running as ARM64EC: consider making it not run as ARM64EC.
+- No Apple developer membership will be taken (2026-12-09): the restricted entitlement
   `com.apple.developer.cross-architecture-support` is out, and with it macOS's 4 KB page mode, the
   x18 API's entitlement-gated parts and per-thread hardware TSO. The runner works on 16 KB pages,
   keeps x18 through the fork's own TEB handling, and orders memory without hardware TSO.
-- "[quote removed]"
-
-  (2026-12-09): a title-neutral native Win32 layer over x86port in place of Wine, generalising
+- Wine could be dropped as well, since xmen2 and bl2 already run without it on their own native
+  layers; build one generic native layer instead (2026-12-09): a title-neutral native Win32 layer over x86port in place of Wine, generalising
   what those ports' own layers do.
 
 ## The problem
@@ -84,7 +83,7 @@ Its commits, read through the GitLab API:
   cache sits where PAGEZERO needs to reach, so "particularly large, non-relocatable EXEs" may fail.
 
 The entitlement is restricted. It needs a paid Apple Developer membership ($99/year), an App ID with
-the "[quote removed]" capability, an Apple Development certificate, and a
+the "Cross-architecture Compatibility Framework" capability, an Apple Development certificate, and a
 development provisioning profile naming the Mac. Free accounts don't work yet, and Apple is "actively
 working" on that ([wiki](https://gitlab.winehq.org/wine/wine/-/wikis/MacOS-Building/ARM64-Provisioning-Profiles),
 read through the wikis API). Shanks' earlier post says disabling SIP is the other route and doesn't
@@ -170,7 +169,7 @@ booting it with 4 KB needs hacks because the IOMMUs only take 16 KB pages
 [muvm](https://github.com/AsahiLinux/muvm),
 [Asahi broken software](https://asahilinux.org/docs/sw/broken-software/)). On macOS the process
 runs in 4 KB page mode through Wine's `posix_spawnattr_set_4k_page_size_np()`, so FEX sees 4 KB pages
-and **needs no 16 KB mod**. The user's "[quote removed]" is unnecessary while the
+and **needs no 16 KB mod**. The user's proposed FEX modification is unnecessary while the
 entitlement is available. Hadron's 64 KB guard patches cover the 16 KB case if it ever comes back.
 
 **JIT memory** (confirmed). `pthread_jit_write_protect_np()`, `pthread_jit_write_protect_supported_np()`
