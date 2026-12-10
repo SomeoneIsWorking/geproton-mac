@@ -6,7 +6,8 @@ Status: parked by the user, 2026-12-09 on the Mac: the work needs a more capable
 
 The user, 2026-12-09 on the Mac:
 
-- After Zuma's Revenge's D3D9 path was traced to the game's own x87 code under Rosetta 2
+- After Zuma's Revenge's D3D9 path was blamed on the game's own x87 code under Rosetta 2 (a claim
+  the user rejected on 2026-12-10)
   (`docs/issues/zuma-d3d9-slow.md`): x87 code should be translated to the host CPU rather than
   emulated, even at a loss of precision.
 - On FEX's 16 KB page problem: FEX can be modified to work around it.
