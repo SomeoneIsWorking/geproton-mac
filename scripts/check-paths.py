@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Fail if any file or link in a folder names this user or a path under /Users/.
 
+The C++ runtime of the published llvm-mingw names the folder its own project built it in, which is let through.
+
 Usage: scripts/check-paths.py <folder> [user-name]   (the user name defaults to the current user)
 """
 import getpass
 import os
 import re
 import sys
+
+PUBLIC = b"/Users/runner/work/llvm-mingw/"
 
 
 def main() -> int:
@@ -27,6 +31,7 @@ def main() -> int:
             else:
                 continue
             files += 1
+            data = data.replace(PUBLIC, b"")
             if user.lower() in data.lower():
                 found.append(f"{path}: names {user.decode()}")
             # Paths are stored as bytes or as UTF-16 (PE resources).
