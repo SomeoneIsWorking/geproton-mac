@@ -20,3 +20,9 @@ gaps, neither special to it:
    `tests/shader_names.c` compiles 13 variants; Microsoft's own `d3dcompiler_43.dll` gives the expected answers.
 2. DXMT's `IDirect3DDevice9::CreateQuery` was a stub that returned no object. LIMBO doesn't check and reads through null.
    The fork's `d3d9_query.cpp` serves GPU events, visible pixels and timestamps, and `tests/d3d9/d3d9_queries.c` checks them.
+3. Found by that test: a count over three or more render passes lost its first pass. Metal clears the result at the offset
+   named when counting is disabled, and DXMT's `bumpVisibilityResultOffset` always named offset 0. It now names the offset
+   the pass counted into. A bare Metal program showed the same, 500 of 500 wrong with offset 0 and 0 with the pass's own.
+
+Points 2 and 3 are DXMT `53774642`. Shown 2026-12-24 on both runners, 32- and 64-bit: counts over 1, 2, 3 and 5 passes 0 of
+1000 wrong each, `tests/dxmt_tests.py` 16 of 16, and on arm64 the query test repeated 40 times without a failure.
