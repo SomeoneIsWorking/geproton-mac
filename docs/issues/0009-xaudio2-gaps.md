@@ -36,6 +36,8 @@ Before and after, 2026-12-25, `tests/sound_test.py --api xaudio2 --api wasapi --
 | Runner | Timer | Device |
 |---|---|---|
 | arm64 | all 12 XAudio2 plays have 11 to 14 gaps | 24 of 24 plays unbroken |
-| Rosetta, two rounds | 13 gaps in 2 of 48 plays, up to 45 ms | 1 gap of 17 ms in 48 plays |
+| Rosetta, three rounds | 13 gaps in 2 of 72 plays, up to 45 ms | 1 gap of 17 ms in 72 plays, too few to call it better |
 
 A rare single gap is left when the Mac is busy: XAudio2 has 30 ms to be woken in.
+
+Recording goes through the same new code and is untested: opening the microphone asks the user for permission.

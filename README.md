@@ -249,6 +249,11 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-13`: the sound device paces programs in place of a timer, sound threads get priority, and a sound
+  probe (`docs/issues/0009-xaudio2-gaps.md`): `winecoreaudio.so`, `avrt.dll` and the XAudio2 and XACT DLLs from Wine
+  `0648745d`; the rest is -12's own files. No file names a home folder (1913 checked). Measured 2026-12-25 from the
+  unpacked tarball: `tests/sound_test.py` 8 of 8, `tests/dxmt_tests.py` 16 of 16, `tests/arm64/smoke.sh` passes. Recording
+  is untested. sha256 `fa6c9746389c0f8494fae243fabcf4b97577aaffb37c1dbb2f5ad1e22e01bf04`.
 - `GE-Proton11-12-macos-12`: Direct3D 9 queries, and old shaders that use a keyword as a filter name
   (`docs/issues/0008-limbo-shader-and-queries.md`): DXMT `53774642`, built on a hosted Mac, and `wined3d.dll` from Wine
   `a8b906b7`; the rest is -11's own files. No file names a home folder (1913 checked). Measured 2026-12-24 from the unpacked
