@@ -7,5 +7,5 @@ fex: f0e4c0ed1e9968060e0266e92c507a58e4276483
 llvm-mingw: llvm-mingw-20261215-ucrt-macos-universal
 llvm-mingw-sha256: b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c
 # The build of the pins above that scripts/build-dxmt.sh links an arm64 DXMT against.
-wine-release: wine-arm64-b41e0e5
-wine-sdk-sha256: 9afc471c1e179851db85d09415b0f2e47c2f812a4190b95ab70ab8b79cd9bf5a
+wine-release: wine-arm64-b41e0e5-2
+wine-sdk-sha256: 59c91994fdf086051797b3da32e6635210a7684f7455f671b604990889168269
