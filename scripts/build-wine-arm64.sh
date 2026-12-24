@@ -37,7 +37,8 @@ export PATH=$BREW/opt/lld/bin:$BREW/opt/bison/bin:$BREW/opt/flex/bin:$PATH:$BREW
 DEFS="-DWINE_HIGH_USER_SHARED_DATA"
 mkdir -p "$B"
 if [ ! -f "$B/Makefile" ]; then
-  (cd "$B" && "$W/configure" --prefix="$D" --enable-archs=arm64ec,aarch64 --with-mingw="$BREW/opt/llvm/bin/clang" \
+  (cd "$B" && "$W/configure" --prefix="$D" --enable-archs=arm64ec,aarch64 --with-mingw \
+    aarch64_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" arm64ec_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" \
     --disable-tests --without-x --without-freetype --without-gnutls --without-ffmpeg --without-gstreamer \
     --without-sdl --without-vulkan --without-opencl --without-pcap --without-krb5 --without-cups \
     CC="${CCACHE:-} /usr/bin/clang" CXX="${CCACHE:-} /usr/bin/clang++" CPPFLAGS="$DEFS" \
