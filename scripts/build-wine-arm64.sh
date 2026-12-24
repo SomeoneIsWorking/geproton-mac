@@ -1,23 +1,82 @@
 #!/bin/bash
-# Build a native arm64 Wine for macOS (no emulator yet) in build/wine-arm64, for docs/arm64-x18.md.
-# KUSER_SHARED_DATA moves above 4 GB (WINE_USER_SHARED_DATA): arm64 macOS maps nothing below 4 GB.
-# The TEB lives in pthread key 500 (WINE_TEB_TSD_SLOT), not x18: macOS zeroes x18 on context switches.
-# Usage: scripts/build-wine-arm64.sh [configure]   (logs: build/wine-arm64/configure.log, make.log)
-set -eu
-case "${1:-}" in -h|--help) sed -n 2,4p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+# Build a native arm64 Wine for macOS with FEX as its x86-64 emulator, for 64-bit Windows programs
+# without Apple's restricted entitlement (docs/plans/arm64-fex.md): the pins in arm64.pin, signed ad hoc
+# with tests/arm64/x18.entitlements. Normally run on a hosted Mac by .github/workflows/wine-arm64.yml.
+# Needs Homebrew's llvm, lld, bison, flex and autoconf, cmake and ninja, and macOS 26.4 or later.
+# Result: $BUILD_ROOT/dist/wine-arm64/ (bin/wine runs from wherever the folder is put).
+# Usage: scripts/build-wine-arm64.sh
+set -euo pipefail
+case "${1:-}" in -h|--help) sed -n 2,7p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
-SRC=$BUILD_ROOT/src/wine
-LLVM=/opt/homebrew/opt/llvm/bin
-export PATH=/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/flex/bin:/opt/homebrew/opt/lld/bin:$PATH:$LLVM
-SHARED="-DWINE_USER_SHARED_DATA=0x7f007ffe0000 -DWINE_TEB_TSD_SLOT=500"
-mkdir -p "$BUILD_ROOT/build/wine-arm64" && cd "$BUILD_ROOT/build/wine-arm64"
-if [ "${1:-}" = configure ] || [ ! -f Makefile ]; then
-  "$SRC/configure" --enable-archs=aarch64 --disable-tests \
-    --without-x --without-wayland --without-oss --without-alsa --without-pulse --without-udev \
-    --without-ffmpeg --without-sdl --without-capi --without-v4l2 --without-pcap \
-    --without-freetype --without-gnutls --with-coreaudio --without-vulkan --disable-winedmo --disable-wineopenxr \
-    CC=clang aarch64_CC=$LLVM/clang CFLAGS="-g -O2 $SHARED" CROSSCFLAGS="-g -O2 $SHARED" > configure.log 2>&1 \
-    || { tail -20 configure.log; exit 1; }
+pin() { sed -n "s/^$1: //p" "$ROOT/arm64.pin"; }
+W=$BUILD_ROOT/src/wine-arm64
+F=$BUILD_ROOT/src/fex
+B=$BUILD_ROOT/build/wine-arm64
+D=$BUILD_ROOT/dist/wine-arm64
+BREW=$(brew --prefix)
+JOBS=$(sysctl -n hw.ncpu)
+ENTITLEMENTS=$ROOT/tests/arm64/x18.entitlements
+mkdir -p "$BUILD_ROOT/src" "$BUILD_ROOT/build" "$BUILD_ROOT/toolchains" "$BUILD_ROOT/dist"
+
+checkout() { # folder, repository, commit
+  [ -d "$1/.git" ] || git init -q "$1"
+  git -C "$1" cat-file -e "$3^{commit}" 2>/dev/null || git -C "$1" fetch -q --depth 1 "$2" "$3"
+  git -C "$1" checkout -qf --detach "$3"
+}
+checkout "$W" "https://github.com/$(pin wine-repo).git" "$(pin wine)"
+checkout "$F" "https://github.com/$(pin fex-repo).git" "$(pin fex)"
+git -C "$F" submodule update --init --depth 1 External/vixl Source/Common/cpp-optparse External/fmt \
+  External/xxhash External/Catch2 External/tracy External/range-v3 External/zydis External/unordered_dense \
+  External/rpmalloc External/jemalloc_glibc External/drm-headers External/Vulkan-Headers
+
+# llvm-mingw: FEX's DLLs are C++ and need a mingw C++ runtime, which Homebrew's LLVM lacks.
+M=$BUILD_ROOT/toolchains/$(pin llvm-mingw)
+if [ ! -d "$M" ]; then
+  tag=$(pin llvm-mingw | sed 's/llvm-mingw-\([0-9]*\)-.*/\1/')
+  curl -fsSL --retry 3 "https://github.com/mstorsjo/llvm-mingw/releases/download/$tag/$(pin llvm-mingw).tar.xz" -o "$M.tar.xz"
+  echo "$(pin llvm-mingw-sha256)  $M.tar.xz" | shasum -a 256 -c -
+  tar -xJf "$M.tar.xz" -C "$BUILD_ROOT/toolchains"
+  rm "$M.tar.xz"
 fi
-make -j8 > make.log 2>&1 || { grep -E "error:|\*\*\*" make.log | head -20; exit 1; }
-echo "build ok: $BUILD_ROOT/build/wine-arm64/wine"
+
+export PATH=$BREW/opt/lld/bin:$BREW/opt/bison/bin:$BREW/opt/flex/bin:$PATH:$BREW/opt/llvm/bin
+DEFS="-DWINE_HIGH_USER_SHARED_DATA"
+mkdir -p "$B"
+if [ ! -f "$B/Makefile" ]; then
+  (cd "$B" && "$W/configure" --prefix="$D" --enable-archs=arm64ec,aarch64 --with-mingw="$BREW/opt/llvm/bin/clang" \
+    --disable-tests --without-x --without-freetype --without-gnutls --without-ffmpeg --without-gstreamer \
+    --without-sdl --without-vulkan --without-opencl --without-pcap --without-krb5 --without-cups \
+    CC="${CCACHE:-} /usr/bin/clang" CXX="${CCACHE:-} /usr/bin/clang++" CPPFLAGS="$DEFS" \
+    CFLAGS="-g -O2 $PREFIX_MAP" CROSSCFLAGS="-g -O2 $DEFS $PREFIX_MAP" > configure.log 2>&1) ||
+    { tail -30 "$B/configure.log"; exit 1; }
+fi
+make -C "$B" -j"$JOBS" > "$B/make.log" 2>&1 || { grep -E 'error|\*\*\*' "$B/make.log" | head -40; exit 1; }
+rm -rf "${D:?}"
+make -C "$B" install > "$B/install.log" 2>&1 || { tail -30 "$B/install.log"; exit 1; }
+
+export PATH=$M/bin:$PATH
+cmake -S "$F" -B "$BUILD_ROOT/build/fex-arm64ec" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$F/Data/CMake/toolchain_mingw.cmake" -DMINGW_TRIPLE=arm64ec-w64-mingw32 \
+  -DCMAKE_INSTALL_PREFIX="$D" -DCMAKE_INSTALL_LIBDIR=lib/wine/aarch64-windows \
+  -DCMAKE_C_FLAGS="$PREFIX_MAP" -DCMAKE_CXX_FLAGS="$PREFIX_MAP" \
+  -DENABLE_LTO=False -DENABLE_ASSERTIONS=False -DENABLE_JEMALLOC_GLIBC_ALLOC=False -DBUILD_TESTING=False \
+  -DTUNE_ARCH=generic -DTUNE_CPU=none -DRANGES_NATIVE=OFF
+cmake --build "$BUILD_ROOT/build/fex-arm64ec"
+cmake --install "$BUILD_ROOT/build/fex-arm64ec" > /dev/null
+cmake -S "$F/Source/Windows/UnixLib" -B "$BUILD_ROOT/build/fex-unixlib" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
+  -DCMAKE_INSTALL_PREFIX="$D" -DCMAKE_INSTALL_LIBDIR=lib/wine/aarch64-unix
+cmake --build "$BUILD_ROOT/build/fex-unixlib"
+cmake --install "$BUILD_ROOT/build/fex-unixlib" > /dev/null
+# Wine loads its x86-64 emulator under this name.
+rm -f "$D/lib/wine/aarch64-windows/xtajit64.dll"
+cp "$D/lib/wine/aarch64-windows/libarm64ecfex.dll" "$D/lib/wine/aarch64-windows/xtajit64.dll"
+
+find "$D/lib/wine/aarch64-windows" -type f \( -name '*.dll' -o -name '*.exe' -o -name '*.drv' -o -name '*.sys' \) \
+  -exec "$BREW/opt/llvm/bin/llvm-strip" --strip-debug {} \; 2>/dev/null || true
+rm -rf "$D/include" "$D/share/man"
+find "$D" -name '*.a' -delete
+# Wine signs the loader with the restricted entitlement, and macOS kills it without Apple's profile.
+codesign -f -s - --entitlements "$ENTITLEMENTS" "$D/lib/wine/aarch64-unix/wine.app"
+cp "$ROOT/arm64.pin" "$D/SOURCE"
+du -sh "$D"

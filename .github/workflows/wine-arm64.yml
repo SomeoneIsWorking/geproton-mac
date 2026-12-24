@@ -1,0 +1,66 @@
+# Builds the native arm64 Wine with FEX (scripts/build-wine-arm64.sh), runs a 64-bit program in it, and
+# attaches it to the draft release named by the input, which must exist.
+name: Wine arm64
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Draft release to attach wine-arm64.tar.gz to
+        required: true
+
+concurrency:
+  group: wine-arm64
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 180
+    env:
+      # outside the runner's home folder, so no home path is compiled into the files
+      BUILD_ROOT: /private/tmp/geproton
+      CCACHE: ccache
+      CCACHE_DIR: /private/tmp/geproton/ccache
+      CCACHE_BASEDIR: /private/tmp/geproton
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: brew install llvm lld bison flex ccache mingw-w64
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: wine-arm64-ccache-${{ github.run_id }}
+          restore-keys: wine-arm64-ccache-
+          path: /private/tmp/geproton/ccache
+
+      - name: Build
+        run: scripts/build-wine-arm64.sh
+
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: wine-arm64-ccache-${{ github.run_id }}
+          path: /private/tmp/geproton/ccache
+
+      - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar -czf wine-arm64.tar.gz -C "$BUILD_ROOT/dist" wine-arm64
+          shasum -a 256 wine-arm64.tar.gz
+          gh release upload "$RELEASE" wine-arm64.tar.gz --clobber -R "$GITHUB_REPOSITORY"
+
+      - name: Run a 64-bit program
+        timeout-minutes: 15
+        run: tests/arm64/smoke.sh "$BUILD_ROOT/dist/wine-arm64" "$RUNNER_TEMP/smoke"
