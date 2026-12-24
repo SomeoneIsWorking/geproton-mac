@@ -245,6 +245,10 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-11`: Direct3D 9 games that load on a second thread no longer crash
+  (`docs/issues/0007-d3d9-two-threads-crash.md`): DXMT `7dcef473`, built on a hosted Mac; the rest is -10's own files. No
+  file names a home folder (1913 checked). Measured 2026-12-24 from the unpacked tarball: `tests/dxmt_tests.py` 14 of 14.
+  sha256 `725a3c6352e39f42eec7e82dbfd5d4fb9c9aaa95d2c065d2281585ad21a4e00e`.
 - `GE-Proton11-12-macos-10`: d3d9 call trace and a direct `GetRenderTargetData` read-back: DXMT
   `fccf1d68`; Wine as in -8, FNA as in -4. Built on the build volume at geproton-mac `0359528`; no
   file names a home folder (1913 checked). Measured 2026-12-09 from the unpacked tarball:
