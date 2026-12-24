@@ -12,6 +12,10 @@ A stand-in for openSU's embed socket (OPENSU_EMBED_SOCKET) answers winemac's hel
 and prints "embed: hello answered", so every window stays transparent, behind the user's windows,
 ignores the mouse and never becomes key, and the app never takes the foreground.
 
+--keys plays the game through that socket, as openSU does, never through the desktop: a list of
+SECONDS:KEY[*HOLD], each sent that long after the start to the program that opened a window last and held for
+HOLD seconds (default 0.1), e.g. --keys "40:return 45:right*2 46:space".
+
 With --plain the program's windows sit on the plain desktop as they would outside openSU, with
 no virtual desktop and no embed socket, held behind the user's windows by WINEMAC_BACKGROUND=1: never
 key, clicks pass through, no activation, and the pointer is never warped, clipped or hidden. Each
@@ -51,9 +55,39 @@ def wrap():
     os.execv(wine, [wine, "explorer", f"/desktop=runnermac,{size}", *sys.argv[1:]])
 
 
-def serve_embed(srv, width, height):
-    """Answer each winemac hello with the screen size; ignore everything else it reports."""
-    def client(conn):
+KEYCODES = {"a": 0, "s": 1, "d": 2, "z": 6, "x": 7, "c": 8, "w": 13, "return": 36, "space": 49, "escape": 53,
+            "left": 123, "right": 124, "down": 125, "up": 126}  # macOS virtual key codes
+
+
+def key_list(text):
+    """The (seconds, key, hold) of each SECONDS:KEY[*HOLD] in TEXT, in order."""
+    keys = []
+    for item in text.split():
+        at, _, key = item.partition(":")
+        key, _, hold = key.partition("*")
+        if key not in KEYCODES:
+            raise argparse.ArgumentTypeError(f"{item}: unknown key, use one of {', '.join(KEYCODES)}")
+        try:
+            keys.append((float(at), key, float(hold or 0.1)))
+        except ValueError as e:
+            raise argparse.ArgumentTypeError(f"{item}: not SECONDS:KEY[*HOLD]") from e
+    return sorted(keys)
+
+
+class Embed:
+    """A stand-in for openSU's end of the embed socket."""
+
+    def __init__(self, srv, width, height):
+        self.srv, self.width, self.height = srv, width, height
+        self.game = None  # the connection that reported a window last
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    @staticmethod
+    def send(conn, message):
+        conn.sendall((json.dumps(message) + "\n").encode())
+
+    def client(self, conn):
+        """Answer each winemac hello with the screen size; of everything else it reports, note who has a window."""
         buf = b""
         with conn:
             while data := conn.recv(65536):
@@ -61,15 +95,36 @@ def serve_embed(srv, width, height):
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
                     if b'"hello"' in line:
-                        print(f"embed: hello answered with {width}x{height}", flush=True)
-                        conn.sendall((json.dumps({"screen": {"width": width, "height": height, "scale": 1}}) + "\n").encode())
+                        print(f"embed: hello answered with {self.width}x{self.height}", flush=True)
+                        self.send(conn, {"screen": {"width": self.width, "height": self.height, "scale": 1}})
+                    elif b'"window"' in line and b'"gone"' not in line:
+                        self.game = conn
 
-    while True:
-        try:
-            conn, _ = srv.accept()
-        except OSError:
-            return
-        threading.Thread(target=client, args=(conn,), daemon=True).start()
+    def serve(self):
+        while True:
+            try:
+                conn, _ = self.srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=self.client, args=(conn,), daemon=True).start()
+
+    def play(self, keys, start):
+        """Send KEYS at their times after START."""
+        for at, key, hold in keys:
+            time.sleep(max(0, start + at - time.time()))
+            if not (conn := self.game):
+                print(f"keys: {key} at {at:g} s not sent, no program has a window", flush=True)
+                continue
+            press = {"keycode": KEYCODES[key], "chars": key if len(key) == 1 else "", "modifiers": 0, "repeat": False}
+            try:
+                self.send(conn, {"focus": True})
+                self.send(conn, {"key": {"down": True, **press}})
+                time.sleep(hold)
+                self.send(conn, {"key": {"down": False, **press}})
+            except OSError as e:
+                print(f"keys: {key} at {at:g} s not sent: {e}", flush=True)
+                continue
+            print(f"keys: {key} sent at {at:g} s", flush=True)
 
 
 def prefix_session_live(prefix):
@@ -100,11 +155,10 @@ def wait_for_shared_prefix():
             time.sleep(5)
 
 
-def make_shared_prefix(wine):
-    """Sets up a missing shared prefix without the Mono and Gecko offers, whose dialogs a hidden run would wait on for ever."""
+def ready_shared_prefix(wine):
+    """Creates the shared prefix, or updates it to this runner, without the Mono and Gecko offers, whose dialogs a hidden
+    run would wait on for ever."""
     prefix = shared_prefix()
-    if (prefix / "system.reg").is_file():
-        return
     prefix.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, WINEPREFIX=str(prefix), WINEDLLOVERRIDES="mscoree,mshtml=", WINEDEBUG="-all", WINEMAC_BACKGROUND="1")
     subprocess.run([wine, "wineboot", "-i"], env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -128,14 +182,17 @@ def main():
     ap.add_argument("--seconds", type=float, default=60, help="stop after this long (default 60)")
     ap.add_argument("--frames", type=int, default=4, help="stop once this many frames are saved (default 4)")
     ap.add_argument("--every", type=int, default=60, help="save every Nth shown frame (default 60)")
+    ap.add_argument("--keys", type=key_list, default=[], help="keys to play, SECONDS:KEY[*HOLD] ... (see above)")
     ap.add_argument("--out", help="output folder (default: a new folder under scratch/desktop-run/)")
     a = ap.parse_args()
     if bool(a.appid) == bool(a.exe):
         ap.error("give either APPID or --exe")
+    if a.keys and a.plain:
+        ap.error("--keys needs the embed socket, which --plain leaves out")
     width, height = (int(v) for v in a.size.split("x"))
     if a.appid:
         wait_for_shared_prefix()
-        make_shared_prefix(a.wine)
+        ready_shared_prefix(a.wine)
 
     if a.out:
         out = pathlib.Path(a.out).resolve()
@@ -162,7 +219,7 @@ def main():
         srv.bind(sock_path)
         os.chmod(sock_path, 0o600)
         srv.listen(8)
-        threading.Thread(target=serve_embed, args=(srv, width, height), daemon=True).start()
+        embed = Embed(srv, width, height)
         env.update(DESKTOP_RUN_SIZE=a.size, OPENSU_EMBED_SOCKET=sock_path)
     log = out / "game.log"
     if a.exe:
@@ -190,6 +247,8 @@ def main():
     print(f"{what} pid {game.pid}, output in {out}", flush=True)
 
     start = time.time()
+    if a.keys:
+        threading.Thread(target=embed.play, args=(a.keys, start), daemon=True).start()
     reason = f"{what} exited"
     while game.poll() is None:
         saved = len(list(frames.glob("*.ppm")))
