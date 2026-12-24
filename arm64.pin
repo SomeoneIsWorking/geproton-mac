@@ -3,6 +3,6 @@
 wine-repo: SomeoneIsWorking/wine
 wine: 0458b5cbf38586cb94c9f2ca419fe87f4f47ff1d
 fex-repo: SomeoneIsWorking/FEX
-fex: ac970e593c87106f9f90e8261b62bf88d5c92063
+fex: 7d9cae3c1ebefec9e07dca2a62d9126b209309ef
 llvm-mingw: llvm-mingw-20261215-ucrt-macos-universal
 llvm-mingw-sha256: b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c
