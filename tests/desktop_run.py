@@ -24,8 +24,9 @@ its prefix, once --frames frames are saved, after --seconds, or when the program
 OUT: game.log (fumarole, Wine and program output) and frames/*.ppm; for --exe the end of game.log is
 printed too.
 
-fumarole's stop ends every game in its shared prefix, so a Steam run first waits while a Wine session
-is live there (a game the user started) and never stops it.
+A Steam run never uploads cloud saves. fumarole's stop ends every game in its shared prefix, so a Steam
+run first waits while a Wine session is live there (a game the user started) and never stops it.
+FUMAROLE_DATA_DIR gives it a data folder, and so a prefix, of its own; a missing prefix is made first.
 
 Exits 0 if at least one frame was saved.
 """
@@ -83,16 +84,31 @@ def prefix_session_live(prefix):
     return True
 
 
+def shared_prefix():
+    data = os.environ.get("FUMAROLE_DATA_DIR") or str(pathlib.Path.home() / "Library/Application Support/fumarole")
+    return pathlib.Path(data) / "prefix"
+
+
 def wait_for_shared_prefix():
     """Waits until no Wine session runs in fumarole's shared prefix, since its stop would end that game too."""
-    data = os.environ.get("FUMAROLE_DATA_DIR") or str(pathlib.Path.home() / "Library/Application Support/fumarole")
-    prefix = pathlib.Path(data) / "prefix"
+    prefix = shared_prefix()
     if not prefix.is_dir():
         return
     if prefix_session_live(prefix):
         print(f"waiting: a Wine session is running in {prefix}", flush=True)
         while prefix_session_live(prefix):
             time.sleep(5)
+
+
+def make_shared_prefix(wine):
+    """Sets up a missing shared prefix without the Mono and Gecko offers, whose dialogs a hidden run would wait on for ever."""
+    prefix = shared_prefix()
+    if (prefix / "system.reg").is_file():
+        return
+    prefix.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, WINEPREFIX=str(prefix), WINEDLLOVERRIDES="mscoree,mshtml=", WINEDEBUG="-all", WINEMAC_BACKGROUND="1")
+    subprocess.run([wine, "wineboot", "-i"], env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run([str(pathlib.Path(wine).with_name("wineserver")), "-k"], env=env, check=False)
 
 
 def main():
@@ -119,6 +135,7 @@ def main():
     width, height = (int(v) for v in a.size.split("x"))
     if a.appid:
         wait_for_shared_prefix()
+        make_shared_prefix(a.wine)
 
     if a.out:
         out = pathlib.Path(a.out).resolve()
@@ -166,7 +183,7 @@ def main():
         cwd, what = exe.parent, "wine"
     else:
         cmd = ["fumarole", "launch", a.appid, "--wine", a.wine, "--wrapper", str(pathlib.Path(__file__).resolve()),
-               "--log", str(out / "steamclient.log")]
+               "--log", str(out / "steamclient.log"), "--no-cloud-upload"]
         cwd, what = None, "fumarole"
     with open(log, "w") as logf:
         game = subprocess.Popen(cmd, env=env, cwd=cwd, stdout=logf, stderr=subprocess.STDOUT)

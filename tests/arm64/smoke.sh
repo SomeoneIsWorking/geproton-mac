@@ -1,26 +1,39 @@
 #!/bin/bash
-# Make a prefix with a runner and run tests/cpu_cost.c in it as a 64-bit and a 32-bit x86 program, in a HOME of its own.
+# Make a prefix with a runner and run x86 programs in it, in a HOME of its own: tests/cpu_cost.c in 64 and 32 bits,
+# tests/child_process.c starting each other, and tests/fixed_base.c at 0x140000000 and 0x100000000.
 # Works for the arm64 Wine and for a packaged Rosetta runner, so their lines can be compared.
 # Usage: tests/arm64/smoke.sh <runner-dir> <work-dir>   (work-dir is made and kept, prefix included)
 set -euo pipefail
-case "${1:-}" in -h|--help|"") sed -n 2,4p "$0" | sed 's/^# //'; exit 0;; esac
+case "${1:-}" in -h|--help|"") sed -n 2,5p "$0" | sed 's/^# //'; exit 0;; esac
 T=$(cd "$(dirname "$0")/.." && pwd)
 WINE=$1/bin/wine
 OUT=$2
 mkdir -p "$OUT/home"
-x86_64-w64-mingw32-gcc -O2 -o "$OUT/cpu_cost64.exe" "$T/cpu_cost.c"
-i686-w64-mingw32-gcc -O2 -o "$OUT/cpu_cost32.exe" "$T/cpu_cost.c"
+for name in cpu_cost child_process; do
+  x86_64-w64-mingw32-gcc -O2 -o "$OUT/${name}64.exe" "$T/$name.c"
+  i686-w64-mingw32-gcc -O2 -o "$OUT/${name}32.exe" "$T/$name.c"
+done
+for base in 0x140000000 0x100000000; do
+  x86_64-w64-mingw32-gcc -O2 -o "$OUT/fixed_$base.exe" "$T/fixed_base.c" \
+    -Wl,--disable-dynamicbase,--disable-reloc-section,--image-base=$base
+done
 export HOME=$OUT/home WINEPREFIX=$OUT/prefix WINEDLLOVERRIDES="mscoree,mshtml=" WINEDEBUG=${WINEDEBUG:-fixme-all}
 file "$1"/lib/wine/*-unix/wineserver "$1/bin/wineserver" 2>/dev/null | grep -o 'executable.*' | sed -n 1p || true
 rc=0
 "$WINE" wineboot -i || rc=$?
 echo "wineboot exit $rc"
 failed=0
-for bits in 64 32; do
+run() {
   rc=0
-  "$WINE" "$OUT/cpu_cost$bits.exe" || rc=$?
-  echo "cpu_cost$bits exit $rc"
+  "$WINE" "$@" || rc=$?
+  echo "$(basename "$1") exit $rc"
   [ $rc = 0 ] || failed=1
-done
+}
+run "$OUT/cpu_cost64.exe"
+run "$OUT/cpu_cost32.exe"
+run "$OUT/child_process64.exe" "$OUT/child_process32.exe"
+run "$OUT/child_process32.exe" "$OUT/child_process64.exe"
+run "$OUT/fixed_0x140000000.exe"
+run "$OUT/fixed_0x100000000.exe"
 "$1/bin/wineserver" -k || true
 exit $failed
