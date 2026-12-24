@@ -40,16 +40,18 @@ DEPS=$BUILD_ROOT/build/deps-arm64
 export PKG_CONFIG_LIBDIR=$DEPS/lib/pkgconfig PKG_CONFIG_PATH=
 DEFS="-DWINE_HIGH_USER_SHARED_DATA"
 mkdir -p "$B"
+# x86_64_CC too: the arm64ec ntdll holds one x86-64 file, which GCC's assembler rejects.
 if [ ! -f "$B/Makefile" ]; then
   (cd "$B" && "$W/configure" --prefix="$D" --enable-archs=arm64ec,aarch64 --with-mingw \
     aarch64_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" arm64ec_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" \
+    x86_64_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" \
     --disable-tests --without-x --with-freetype --with-gnutls --with-ffmpeg --with-vulkan --without-gstreamer \
     --without-sdl --without-opencl --without-pcap --without-krb5 --without-cups \
     CC="${CCACHE:-} /usr/bin/clang" CXX="${CCACHE:-} /usr/bin/clang++" CPPFLAGS="$DEFS -I$DEPS/include" LDFLAGS="-L$DEPS/lib" \
     CFLAGS="-g -O2 $PREFIX_MAP" CROSSCFLAGS="-g -O2 $DEFS $PREFIX_MAP" > configure.log 2>&1) ||
     { tail -30 "$B/configure.log"; exit 1; }
 fi
-make -C "$B" -j"$JOBS" > "$B/make.log" 2>&1 || { grep -E 'error|\*\*\*' "$B/make.log" | head -40; exit 1; }
+make -C "$B" -j"$JOBS" > "$B/make.log" 2>&1 || { grep -E '[Ee]rror: |\*\*\*' "$B/make.log" | head -40; exit 1; }
 rm -rf "${D:?}"
 make -C "$B" install > "$B/install.log" 2>&1 || { tail -30 "$B/install.log"; exit 1; }
 
