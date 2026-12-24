@@ -27,5 +27,5 @@ no OpenGL, nothing specific to one game, and fixes to other projects go in the u
 
 ## Progress
 
-- 2026-12-24: request recorded. The arm64 question is answered (`0007-arm64-fex.md`): 64-bit yes, 32-bit
-  stays on Rosetta.
+- 2026-12-24: request recorded. The arm64 question is answered (`0007-arm64-fex.md`): 64-bit first, 32-bit
+  later through a 4 GB window in the forks.
