@@ -44,6 +44,8 @@ jobs:
           path: /private/tmp/geproton/ccache
 
       - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/build-wine-arm64.sh
 
       - name: Save compiler cache
