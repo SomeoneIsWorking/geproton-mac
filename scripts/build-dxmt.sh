@@ -2,7 +2,7 @@
 # Build one pushed commit of the DXMT fork (DirectDraw and D3D8/9/10/11 on Metal) into
 # $BUILD_ROOT/dist/dxmt-dl/<name>/ with SOURCE, TOOLCHAIN and SHA256SUMS:
 #   x86_64  64-bit and 32-bit DLLs for the Rosetta runner, name dxmt-<short sha>
-#   arm64   ARM64X DLLs for the native Wine, which arm64 and x86-64 programs load, name dxmt-<short sha>-arm64
+#   arm64   ARM64X and 32-bit DLLs for the native Wine (arm64 and x86-64 programs load the first), name dxmt-<short sha>-arm64
 # Needs a full Xcode (the `metal` compiler), cmake, ninja, uv and, for x86_64, mingw-w64, so it normally runs
 # on a hosted Mac through .github/workflows/dxmt.yml, which scripts/release-dxmt.sh starts.
 # LLVM 15.0.7 (DXMT's shader compiler links it) and the Wine libraries DXMT links (3Shain's 8.16, as in DXMT's
@@ -89,7 +89,9 @@ rm -rf "${O:?}"
 OPTS=(-Denable_d3d9=true -Dwine_install_path="$WINE" --buildtype release --prefix "$O/install" --strip)
 if [ "$ARCH" = arm64 ]; then
   "${MESON[@]}" setup --cross-file "$S/build-arm64ec.txt" -Dnative_llvm_path="$LLVM" "${OPTS[@]}" "$O/build64" "$S"
+  "${MESON[@]}" setup --cross-file "$S/build-win32.txt" "${OPTS[@]}" "$O/build32" "$S"
   "${MESON[@]}" install -C "$O/build64"
+  "${MESON[@]}" install -C "$O/build32"
   PE_CC=arm64ec-w64-mingw32-gcc
 else
   "${MESON[@]}" setup --cross-file "$S/build-win64.txt" -Denable_nvapi=true -Denable_nvngx=true \

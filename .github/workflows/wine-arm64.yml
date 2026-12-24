@@ -1,4 +1,4 @@
-# Builds the native arm64 Wine with FEX (scripts/build-wine-arm64.sh), runs a 64-bit program in it, and
+# Builds the native arm64 Wine with FEX (scripts/build-wine-arm64.sh), runs a 64-bit and a 32-bit program in it, and
 # attaches it to the draft release named by the input, which must exist.
 name: Wine arm64
 
@@ -64,6 +64,6 @@ jobs:
           shasum -a 256 wine-arm64.tar.gz wine-arm64-sdk.tar.gz
           gh release upload "$RELEASE" wine-arm64.tar.gz wine-arm64-sdk.tar.gz --clobber -R "$GITHUB_REPOSITORY"
 
-      - name: Run a 64-bit program
+      - name: Run a 64-bit and a 32-bit program
         timeout-minutes: 15
         run: tests/arm64/smoke.sh "$BUILD_ROOT/dist/wine-arm64" "$RUNNER_TEMP/smoke"

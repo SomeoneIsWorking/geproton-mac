@@ -39,8 +39,8 @@ static void https(void) {
 typedef struct { int type; const void *next; int flags; const void *app; uint32_t nl; const void *l; uint32_t ne; const void *e; } InstanceInfo;
 static void vulkan(void) {
   HMODULE m = LoadLibraryA("vulkan-1.dll");
-  int (*create)(const InstanceInfo *, const void *, void **) = (void *)GetProcAddress(m, "vkCreateInstance");
-  int (*devices)(void *, uint32_t *, void **) = (void *)GetProcAddress(m, "vkEnumeratePhysicalDevices");
+  int (WINAPI *create)(const InstanceInfo *, const void *, void **) = (void *)GetProcAddress(m, "vkCreateInstance");
+  int (WINAPI *devices)(void *, uint32_t *, void **) = (void *)GetProcAddress(m, "vkEnumeratePhysicalDevices");
   InstanceInfo info = {1};
   void *instance;
   uint32_t n = 0;

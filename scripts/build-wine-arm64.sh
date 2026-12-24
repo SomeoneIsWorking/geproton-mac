@@ -38,7 +38,7 @@ export PATH=$BREW/opt/lld/bin:$BREW/opt/bison/bin:$BREW/opt/flex/bin:$PATH:$BREW
 "$ROOT/scripts/build-deps.sh" arm64 > "$BUILD_ROOT/build/deps-arm64.log" 2>&1 || { tail -30 "$BUILD_ROOT/build/deps-arm64.log"; exit 1; }
 DEPS=$BUILD_ROOT/build/deps-arm64
 export PKG_CONFIG_LIBDIR=$DEPS/lib/pkgconfig PKG_CONFIG_PATH=
-DEFS="-DWINE_HIGH_USER_SHARED_DATA"
+DEFS="-DWINE_HIGH_USER_SHARED_DATA -DWINE_WOW64_BASE=0x7000000000"
 mkdir -p "$B"
 # x86_64_CC too: the arm64ec ntdll holds one x86-64 file, which GCC's assembler rejects.
 if [ ! -f "$B/Makefile" ]; then
@@ -81,9 +81,9 @@ find "$D"/lib/wine/{aarch64,i386}-windows -type f \( -name '*.dll' -o -name '*.e
   -exec "$BREW/opt/llvm/bin/llvm-strip" --strip-debug {} \; 2>/dev/null || true
 # What scripts/build-dxmt.sh links an arm64 DXMT against.
 K=$BUILD_ROOT/dist/wine-arm64-sdk
-rm -rf "${K:?}"; mkdir -p "$K/bin" "$K/lib/wine/aarch64-windows" "$K/lib/wine/aarch64-unix"
+rm -rf "${K:?}"; mkdir -p "$K/bin" "$K"/lib/wine/{aarch64-windows,i386-windows,aarch64-unix}
 cp "$D/bin/winebuild" "$K/bin/"
-cp "$D"/lib/wine/aarch64-windows/lib{winecrt0,ntdll,dbghelp}.a "$K/lib/wine/aarch64-windows/"
+for a in aarch64-windows i386-windows; do cp "$D"/lib/wine/$a/lib{winecrt0,ntdll,dbghelp}.a "$K/lib/wine/$a/"; done
 cp "$D"/lib/wine/aarch64-unix/{winemac,ntdll}.so "$K/lib/wine/aarch64-unix/"
 rm -rf "$D/include" "$D/share/man"
 find "$D" -name '*.a' -delete
