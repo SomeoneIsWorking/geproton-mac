@@ -327,12 +327,13 @@ Run one with `build/wine/wine tests/build/<name>32.exe`; each prints `ok:` or `F
 
 ## Graphics plan
 
-DXMT is built on this Mac: `scripts/build-dxmt.sh <checkout>` builds a checkout of the fork against
-the runner's own Wine build and an LLVM 15 it builds once into `build/toolchains/`, and leaves
-`dist/dxmt-dl/dxmt-local-<sha>` (the DLLs, `winemetal.so`, `SOURCE` and `SHA256SUMS`) for
-`scripts/add-dxmt.sh <runner> <dir>`. It needs Xcode's Metal toolchain
-(`xcodebuild -downloadComponent MetalToolchain`). `--record` builds only a clean, pushed commit and
-records it in `dxmt/BUILD` (source and sums) as the runner's DXMT. `scripts/add-dxmt.sh <runner>`
+DXMT is built on GitHub's Macs, since its shaders need the Metal compiler that only a full Xcode has.
+`scripts/release-dxmt.sh start <commit>` builds a pushed commit of the fork into a draft release
+`dxmt-<sha>`, `fetch <commit>` downloads it to `dist/dxmt-dl/` and checks its sums, and
+`tests/dxmt_tests.py --dxmt <checkout> --runner <dir>` runs the fork's test programs on a runner that has it
+(`scripts/add-dxmt.sh <runner> <dir>`), with results that compare by `diff`. `record <commit>` publishes the
+release and writes it to `dxmt/BUILD` as the runner's DXMT. A Mac with Xcode can run the same build with
+`scripts/build-dxmt.sh`. `scripts/add-dxmt.sh <runner>`
 installs that build after checking it against `dxmt/BUILD` (`--remove` puts wined3d back);
 `package-runner.sh` calls it.
 

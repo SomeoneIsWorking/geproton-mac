@@ -29,3 +29,6 @@ no OpenGL, nothing specific to one game, and fixes to other projects go in the u
 
 - 2026-12-24: request recorded. The arm64 question is answered (`0007-arm64-fex.md`): 64-bit first, 32-bit
   later through a 4 GB window in the forks.
+- 2026-12-24: DXMT builds without Xcode here. Release `dxmt-3cec9c1` came from the hosted build; the fork's 12 test
+  programs pass on it in a copy of runner -10, and their output, pixel checks included, is identical to that
+  of the last local build (`fccf1d6`). `dxmt/BUILD` now names it; the next runner release carries it.

@@ -1,6 +1,6 @@
 # State
 
-Current focus: S008 (plan 8, then plan 7).
+Current focus: S009 (plan 7).
 
 | ID | Capability | State | Evidence or gap | Goals |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@ Current focus: S008 (plan 8, then plan 7).
 | S005 | XNA games on FNA, with their videos | partial | Dust plays its splash; the frame rate read on a prefix's first run is wrong (README, 2026-12-05) | G001 |
 | S006 | Games draw inside openSU | partial | embedding verified on -2 and later; issue 5 awaits the user's check | G003 |
 | S007 | openSU can fetch runner releases | verified | public releases, newest `GE-Proton11-12-macos-10` | G003 |
-| S008 | DXMT built without Xcode on this Mac | partial | `scripts/release-dxmt.sh`; first hosted build under test (plan 8) | G005 |
+| S008 | DXMT built without Xcode on this Mac | verified | release `dxmt-3cec9c1`, 2026-12-24: 12 of 12 test programs on the M2, output identical to the last local build (plan 8) | G005 |
 | S009 | 64-bit programs on native arm64 | missing | allowed by macOS as measured (plan 7); build under way | G004 |
 | S010 | 32-bit programs on native arm64 | blocked | macOS refuses memory below 4 GB without Apple's entitlement (plan 7) | G004 |
 
