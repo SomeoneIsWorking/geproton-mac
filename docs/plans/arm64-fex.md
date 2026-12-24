@@ -1,6 +1,6 @@
 # Native arm64 runner with FEX: x87 translated to the host's floating point
 
-Status: parked by the user, 2026-12-09 on the Mac: the work needs a more capable Mac and much costlier AI subscriptions than are available. Research done, nothing built.
+Status: resumed by the user, 2026-12-24 on the Mac (`0008-mac-work-resumed.md`), after being parked on 2026-12-09. Research done, nothing built.
 
 ## The user's requests
 
