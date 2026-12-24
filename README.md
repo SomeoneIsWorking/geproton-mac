@@ -115,6 +115,10 @@ also saves the IOSurface handed to the layer openSU shows (`embed-<pid>-<swap>.p
 `WINEMAC_EMBED_DEBUG=1` prints the hosted layer tree, with each layer's IOSurface contents, once
 that layer is in it. The game's output goes to openSU's game log (`$TMPDIR/openSU/games/`).
 
+`WINECOREAUDIO_DUMP=<folder>` does the same for sound (arm64 runner, Wine `7750d032` and later): each playback stream goes to
+`sound-<pid>-<n>.wav` there, gaps included, and the Mac plays silence. `tests/sound_test.py --runner <dir>` uses it to check
+waveOut, DirectSound, XAudio2 and WASAPI in 32 and 64 bits.
+
 ### GL games are black inside openSU (Wine commit `4939fcb5`)
 
 openSU shows a Wine window through a CALayerHost of its layer tree. AppKit's GL backing layer
