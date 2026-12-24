@@ -6,3 +6,6 @@ fex-repo: SomeoneIsWorking/FEX
 fex: 7d9cae3c1ebefec9e07dca2a62d9126b209309ef
 llvm-mingw: llvm-mingw-20261215-ucrt-macos-universal
 llvm-mingw-sha256: b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c
+# The build of the pins above that scripts/build-dxmt.sh links an arm64 DXMT against.
+wine-release: wine-arm64-e7fc0fc
+wine-sdk-sha256: c5d14ceb853e75591699f2cb09db2558952b27d09782aefa9952059369168a6d
