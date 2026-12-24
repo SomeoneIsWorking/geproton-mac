@@ -1,7 +1,7 @@
 ---
 id: 8
 title: "LIMBO stops at a shader error, then crashes for want of a GPU query"
-status: open
+status: closed
 symptom: a "Pixel shader error E5000" box at start; past it, a black frame and a crash
 state_items: [S003, S010]
 tags: [wine, dxmt, runner]
@@ -26,3 +26,7 @@ gaps, neither special to it:
 
 Points 2 and 3 are DXMT `53774642`. Shown 2026-12-24 on both runners, 32- and 64-bit: counts over 1, 2, 3 and 5 passes 0 of
 1000 wrong each, `tests/dxmt_tests.py` 16 of 16, and on arm64 the query test repeated 40 times without a failure.
+
+LIMBO on the published builds, 2026-12-24, one run each: `GE-Proton11-12-macos-12` and `wine-arm64-09d6603` show its title,
+Return starts the game, and its opening scene draws until the run is ended at 100 s. Walking is unseen: the right key was
+sent while the boy was still getting up. A test window gets that key with its scan code, hold and release.
