@@ -7,7 +7,7 @@ set -eu
 case "${1:-}" in -h|--help|"") sed -n 2,5p "$0" | sed 's/^# //'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
 R=$1; L=$R/lib/wine
-if [ -d "$L/aarch64-windows" ]; then ARCHS=aarch64-windows U=aarch64-unix BUILD=$ROOT/dxmt/BUILD-arm64
+if [ -d "$L/aarch64-windows" ]; then ARCHS="aarch64-windows i386-windows" U=aarch64-unix BUILD=$ROOT/dxmt/BUILD-arm64
 elif [ -d "$L/x86_64-windows" ]; then ARCHS="x86_64-windows i386-windows" U=x86_64-unix BUILD=$ROOT/dxmt/BUILD
 else echo "not a runner: $R" >&2; exit 1; fi
 DLLS="d3d11 d3d10core dxgi d3d9 ddraw d3d8"
@@ -36,13 +36,11 @@ fi
 [ -f "$D/$U/winemetal.so" ] || { echo "no DXMT build in $D" >&2; exit 1; }
 "$ROOT/scripts/check-sums.sh" "$D"
 # DirectDraw is only in a 32-bit build; D3D8 runs on DXMT's d3d9
-need="d3d9 d3d8"; [ "$U" = aarch64-unix ] || need="$need ddraw"
-for d in $need; do [ -f "$D/${ARCHS##* }/$d.dll" ] || { echo "$D has no $d.dll: build it with -Denable_d3d9=true" >&2; exit 1; }; done
+for d in d3d9 d3d8 ddraw; do [ -f "$D/${ARCHS##* }/$d.dll" ] || { echo "$D has no $d.dll: build it with -Denable_d3d9=true" >&2; exit 1; }; done
 for a in $ARCHS; do
   mkdir -p "$L/wined3d/$a"
   for d in $DLLS; do
     [ -f "$D/$a/$d.dll" ] || continue
-    # a 64-bit-only Wine has no d3d8.dll to keep
     [ -f "$L/wined3d/$a/$d.dll" ] || [ ! -f "$L/$a/$d.dll" ] || cp -c "$L/$a/$d.dll" "$L/wined3d/$a/$d.dll"
     cp -f "$D/$a/$d.dll" "$L/$a/$d.dll"
   done
