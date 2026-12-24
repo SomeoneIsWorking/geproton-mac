@@ -8,9 +8,14 @@ on:
       commit:
         description: Full 40-character commit of SomeoneIsWorking/dxmt
         required: true
+      arch:
+        description: The Rosetta runner's build (x86_64) or the native Wine's (arm64)
+        type: choice
+        options: [x86_64, arm64]
+        default: x86_64
 
 concurrency:
-  group: dxmt
+  group: dxmt-${{ inputs.arch }}
   cancel-in-progress: false
 
 permissions:
@@ -18,14 +23,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.arch == 'arm64' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 120
     env:
       # outside the runner's home folder, so no home path is compiled into the files
       BUILD_ROOT: /private/tmp/geproton
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: 1
-      TOOLCHAINS: dxmt-toolchains-llvm-15.0.7-x86_64-wine-8.16-v1
+      ARCH: ${{ inputs.arch }}
+      # arm64: LLVM alone decides the key; a Wine or llvm-mingw newly pinned is fetched on top
+      TOOLCHAINS: ${{ inputs.arch == 'arm64' && 'dxmt-toolchains-llvm-15.0.7-arm64' || 'dxmt-toolchains-llvm-15.0.7-x86_64-wine-8.16-v1' }}
       COMMIT: ${{ inputs.commit }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -33,7 +39,14 @@ jobs:
           persist-credentials: false
 
       - name: Tools
-        run: brew install mingw-w64 uv
+        run: |
+          brew install uv
+          if [ "$ARCH" = arm64 ]; then
+            xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          else
+            brew install mingw-w64
+            echo DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer >> "$GITHUB_ENV"
+          fi
 
       - name: Restore toolchains
         id: toolchains
@@ -44,7 +57,7 @@ jobs:
 
       - name: Build toolchains
         if: steps.toolchains.outputs.cache-hit != 'true'
-        run: scripts/build-dxmt.sh --toolchains
+        run: scripts/build-dxmt.sh "$ARCH" --toolchains
 
       - name: Save toolchains
         if: steps.toolchains.outputs.cache-hit != 'true'
@@ -54,13 +67,13 @@ jobs:
           path: /private/tmp/geproton/toolchains
 
       - name: Build DXMT
-        run: scripts/build-dxmt.sh "$COMMIT"
+        run: scripts/build-dxmt.sh "$ARCH" "$COMMIT"
 
       - name: Attach to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          name="dxmt-${COMMIT:0:7}"
+          name="dxmt-${COMMIT:0:7}$([ "$ARCH" = x86_64 ] || echo "-$ARCH")"
           tar -czf "$name.tar.gz" -C "$BUILD_ROOT/dist/dxmt-dl" "$name"
           shasum -a 256 "$name.tar.gz"
           gh release upload "$name" "$name.tar.gz" --clobber -R "$GITHUB_REPOSITORY"

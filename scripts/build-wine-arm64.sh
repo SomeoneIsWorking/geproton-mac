@@ -31,13 +31,7 @@ git -C "$F" submodule update --init --depth 1 External/vixl Source/Common/cpp-op
 
 # llvm-mingw: FEX's DLLs are C++ and need a mingw C++ runtime, which Homebrew's LLVM lacks.
 M=$BUILD_ROOT/toolchains/$(pin llvm-mingw)
-if [ ! -d "$M" ]; then
-  tag=$(pin llvm-mingw | sed 's/llvm-mingw-\([0-9]*\)-.*/\1/')
-  curl -fsSL --retry 3 "https://github.com/mstorsjo/llvm-mingw/releases/download/$tag/$(pin llvm-mingw).tar.xz" -o "$M.tar.xz"
-  echo "$(pin llvm-mingw-sha256)  $M.tar.xz" | shasum -a 256 -c -
-  tar -xJf "$M.tar.xz" -C "$BUILD_ROOT/toolchains"
-  rm "$M.tar.xz"
-fi
+"$ROOT/scripts/get-llvm-mingw.sh" "$M"
 
 export PATH=$BREW/opt/lld/bin:$BREW/opt/bison/bin:$BREW/opt/flex/bin:$PATH:$BREW/opt/llvm/bin
 DEFS="-DWINE_HIGH_USER_SHARED_DATA"
