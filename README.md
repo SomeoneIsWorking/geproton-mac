@@ -245,6 +245,11 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-12`: Direct3D 9 queries, and old shaders that use a keyword as a filter name
+  (`docs/issues/0008-limbo-shader-and-queries.md`): DXMT `53774642`, built on a hosted Mac, and `wined3d.dll` from Wine
+  `a8b906b7`; the rest is -11's own files. No file names a home folder (1913 checked). Measured 2026-12-24 from the unpacked
+  tarball: `tests/dxmt_tests.py` 16 of 16, `tests/arm64/smoke.sh` passes, LIMBO plays its opening scene.
+  sha256 `b5fdecf5d5b2826c64dbcbc48e247c99b5ca5de7feead43dc927ca96d5a28772`.
 - `GE-Proton11-12-macos-11`: Direct3D 9 games that load on a second thread no longer crash
   (`docs/issues/0007-d3d9-two-threads-crash.md`): DXMT `7dcef473`, built on a hosted Mac; the rest is -10's own files. No
   file names a home folder (1913 checked). Measured 2026-12-24 from the unpacked tarball: `tests/dxmt_tests.py` 14 of 14.

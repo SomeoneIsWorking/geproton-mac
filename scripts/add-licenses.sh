@@ -34,7 +34,7 @@ cat > "$L/SOURCES.md" <<SOURCES
 | Part | Licence | Source |
 |---|---|---|
 | Wine ($wine_is) | LGPL-2.1-or-later | https://github.com/SomeoneIsWorking/wine/tree/$wine_sha |
-| DXMT (d3d11, d3d10core, dxgi, d3d9, ddraw, winemetal) | LGPL-2.1-or-later | https://github.com/$dxmt_repo/tree/$dxmt_sha |
+| DXMT (d3d11, d3d10core, dxgi, d3d9, d3d8, ddraw, winemetal) | LGPL-2.1-or-later | https://github.com/$dxmt_repo/tree/$dxmt_sha |
 | LLVM 15.0.7 (linked into winemetal.so) | Apache-2.0 with LLVM exception | https://github.com/llvm/llvm-project/tree/llvmorg-15.0.7 |
 | GnuTLS 3.8.9 | LGPL-2.1-or-later | https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.9.tar.xz |
 | Nettle 3.10.1 | LGPL-3.0-or-later or GPL-2.0-or-later | https://ftp.gnu.org/gnu/nettle/nettle-3.10.1.tar.gz |
