@@ -4,7 +4,10 @@
 #include <windows.h>
 #include <stdio.h>
 
-static char image[100 << 20]; /* as big as a game's */
+#ifndef SIZE_MB
+#define SIZE_MB 300 /* as big as a large game's */
+#endif
+static volatile char image[(size_t)SIZE_MB << 20];
 static int answer(void) { return 42; }
 static int (*volatile stored)(void) = answer;
 
@@ -13,8 +16,8 @@ int main(void)
     IMAGE_NT_HEADERS *nt = (void *)((char *)GetModuleHandleA(NULL) + ((IMAGE_DOS_HEADER *)GetModuleHandleA(NULL))->e_lfanew);
     int fixed = nt->FileHeader.Characteristics & IMAGE_FILE_RELOCS_STRIPPED;
 
-    image[sizeof(image) - 1] = 1;
-    printf("%s fixed base: loaded at %p, %s relocations\n", fixed && stored() == 42 ? "ok" : "FAIL",
-           (void *)GetModuleHandleA(NULL), fixed ? "no" : "has");
+    image[0] = image[sizeof(image) / 2] = image[sizeof(image) - 1] = 1;
+    printf("%s fixed base: loaded at %p, %lu MB, %s relocations\n", fixed && stored() == 42 ? "ok" : "FAIL",
+           (void *)GetModuleHandleA(NULL), nt->OptionalHeader.SizeOfImage >> 20, fixed ? "no" : "has");
     return !(fixed && stored() == 42);
 }
