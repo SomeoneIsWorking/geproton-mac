@@ -1,7 +1,7 @@
 ---
 id: 9
 title: "Sound through XAudio2 has gaps"
-status: open
+status: closed
 symptom: crackle or short dropouts in games that play sound through XAudio2, or stream it themselves in small buffers
 state_items: [S001, S010]
 tags: [wine, sound, runner]
@@ -39,5 +39,7 @@ Before and after, 2026-12-25, `tests/sound_test.py --api xaudio2 --api wasapi --
 | Rosetta, three rounds | 13 gaps in 2 of 72 plays, up to 45 ms | 1 gap of 17 ms in 72 plays, too few to call it better |
 
 A rare single gap is left when the Mac is busy: XAudio2 has 30 ms to be woken in.
+
+Released in `wine-arm64-c1c2164` (as downloaded, 24 of 24 plays unbroken over all four ways) and `GE-Proton11-12-macos-13`.
 
 Recording goes through the same new code and is untested: opening the microphone asks the user for permission.
