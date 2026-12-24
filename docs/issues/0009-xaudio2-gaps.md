@@ -18,12 +18,24 @@ Cause: `winecoreaudio.drv` told the program to send more from a timer (`unix_tim
 9.8 ms, but the timer, meant to fire every 10.7 ms, came 7 to 27 ms apart, because macOS lets sleeps run late. Wine's
 XAudio2 (`libs/faudio`) keeps 30 ms queued and ran empty.
 
-Fix, Wine `c9990fd1` (branch `geproton-macos-arm64`):
+The Rosetta runner's older Wine has the same timer, but it runs late only now and then there.
+
+Fix, Wine `c1c21645` (branch `geproton-macos-arm64`) and `0648745d` (branch `geproton-macos`):
 
 - The event follows the device: its callback counts the frames it takes and wakes the event thread each period.
+  Periods that fall due together are signalled half a period apart, so a program that writes one a time misses none.
 - XAudio2's mixing thread runs at time-critical priority, as DirectSound's and waveOut's already do.
 - `AvSetMmThreadCharacteristics`, which newer engines use to ask for that, was a stub. It now raises the thread for the
   sound tasks (Audio, Capture, Playback, Pro Audio).
 
 `WINECOREAUDIO_DUMP=<folder>` is the probe the test reads: each stream goes to a WAV file there, as the device gets it, and
 the device plays silence.
+
+Before and after, 2026-12-25, `tests/sound_test.py --api xaudio2 --api wasapi --repeat 6` on the M2, the driver alone changed:
+
+| Runner | Timer | Device |
+|---|---|---|
+| arm64 | all 12 XAudio2 plays have 11 to 14 gaps | 24 of 24 plays unbroken |
+| Rosetta, two rounds | 13 gaps in 2 of 48 plays, up to 45 ms | 1 gap of 17 ms in 48 plays |
+
+A rare single gap is left when the Mac is busy: XAudio2 has 30 ms to be woken in.

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -I
 """Check that sound played by 32- and 64-bit Windows programs reaches the Mac's output device intact, in silence.
 
-  sound_test.py --runner DIR [--out DIR]
+  sound_test.py --runner DIR [--api NAME ...] [--repeat N] [--out DIR]
 
 Builds tests/sound_play.c with mingw-w64 and runs it once for each way games play sound (waveOut, DirectSound,
 XAudio2, WASAPI). The runner's sound probe (WINECOREAUDIO_DUMP) writes what the device was handed to a WAV file in
@@ -9,7 +9,7 @@ OUT/<program> and has the device play silence; a runner without the probe is ref
 
 A run passes when the file holds one unbroken two-second tone, 440 Hz left and 660 Hz right, at a quarter of full
 scale: 10 ms at a time, the tone's level is within 3 %, what is left without it is under 1 % of it, and its phase never
-moves, as it would at a gap, a repeat or a wrong speed. The prefix and HOME are the run's own, under OUT.
+moves, as it would at a gap, a repeat or a wrong speed. Silent gaps are listed with their place and length. The prefix and HOME are the run's own, under OUT.
 
 Exits 0 if every run passed.
 """
@@ -72,9 +72,17 @@ def judge(samples, rate, hertz):
                    f"leftover {100 * left:.2f} %, phase moves {drift:.3f} rad")
 
 
+def gaps(channels, rate):
+    """(second, milliseconds) of each stretch where every channel is silent inside the sound."""
+    loud = [i for i, frame in enumerate(zip(*channels)) if any(frame)]
+    return [(a / rate, 1000 * (b - a - 1) / rate) for a, b in zip(loud, loud[1:]) if b - a > rate // 2000]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runner", required=True, type=pathlib.Path, help="the packaged runner to test")
+    ap.add_argument("--api", choices=APIS, action="append", help="only this way of playing (repeatable; default all)")
+    ap.add_argument("--repeat", type=int, default=1, help="play each this many times (default 1)")
     ap.add_argument("--out", type=pathlib.Path, default=HERE.parent / "scratch/sound-test",
                     help="output folder, emptied first (default scratch/sound-test)")
     a = ap.parse_args()
@@ -97,8 +105,9 @@ def main():
             exe = out / f"sound_play{bits}.exe"
             subprocess.run([f"{target}-w64-mingw32-gcc", "-O2", HERE / "sound_play.c", "-o", exe, "-lwinmm", "-ldsound",
                             "-lole32", "-lavrt", "-lm"], check=True)
-            for api in APIS:
-                folder = out / f"{api}{bits}"
+            for api, turn in ((api, turn) for api in a.api or APIS for turn in range(1, a.repeat + 1)):
+                name = f"{api}{bits}" + (f"-{turn}" if a.repeat > 1 else "")
+                folder = out / name
                 folder.mkdir()
                 run = subprocess.run([wine, exe, api], env=dict(env, WINECOREAUDIO_DUMP=str(folder)), text=True,
                                      capture_output=True, timeout=60)
@@ -110,13 +119,17 @@ def main():
                     wrong.append(f"{len(wavs)} streams with sound, expected 1")
                 for wav in wavs:
                     rate, channels = read_wav(wav)
+                    holes = gaps(channels, rate)
+                    if holes:
+                        lines.append(f"  {len(holes)} gaps, {sum(ms for _, ms in holes):.0f} ms: " +
+                                     ", ".join(f"{ms:.1f} ms at {at:.2f} s" for at, ms in holes[:8]))
                     for (side, hertz), samples in zip(TONES, channels):
                         bad, text = judge(samples, rate, hertz)
                         wrong += [f"{side} {b}" for b in bad]
                         lines.append(f"  {side} at {rate} Hz: {text}")
                 runs += 1
                 failed += bool(wrong)
-                print(f"{api}{bits}: {'WRONG: ' + '; '.join(wrong) if wrong else 'ok'}", *lines, sep="\n", flush=True)
+                print(f"{name}: {'WRONG: ' + '; '.join(wrong) if wrong else 'ok'}", *lines, sep="\n", flush=True)
     finally:
         subprocess.run([server, "-k"], env=env, capture_output=True)
     print(f"{runs - failed} of {runs} passed")
