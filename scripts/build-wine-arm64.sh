@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build a native arm64 Wine for macOS with FEX as its x86-64 emulator, for 64-bit Windows programs
+# Build a native arm64 Wine for macOS with FEX as its x86-64 dynamic recompiler, for 64-bit Windows programs
 # without Apple's restricted entitlement (docs/plans/0007-arm64-fex.md): the pins in arm64.pin, signed ad hoc
 # with tests/arm64/x18.entitlements. Normally run on a hosted Mac by .github/workflows/wine-arm64.yml.
 # Needs Homebrew's llvm, lld, bison, flex and autoconf, cmake and ninja, and macOS 26.4 or later.
@@ -68,7 +68,7 @@ cmake -S "$F/Source/Windows/UnixLib" -B "$BUILD_ROOT/build/fex-unixlib" -G Ninja
   -DCMAKE_INSTALL_PREFIX="$D" -DCMAKE_INSTALL_LIBDIR=lib/wine/aarch64-unix
 cmake --build "$BUILD_ROOT/build/fex-unixlib"
 cmake --install "$BUILD_ROOT/build/fex-unixlib" > /dev/null
-# Wine loads its x86-64 emulator under this name.
+# Wine loads its x86-64 recompiler under this name.
 rm -f "$D/lib/wine/aarch64-windows/xtajit64.dll"
 cp "$D/lib/wine/aarch64-windows/libarm64ecfex.dll" "$D/lib/wine/aarch64-windows/xtajit64.dll"
 

@@ -161,14 +161,25 @@ static int check_window(void)
         return best;                                                                                                   \
     }
 
-/* Three loads and a store with some arithmetic, the usual mix, plain and with x86's ordering. */
-LOOP(plain_mix, "ldr x9,[%1]\n ldr x10,[%1,#8]\n add x9,x9,x10\n ldr x11,[%1,#64]\n eor x9,x9,x11\n str x9,[%1,#128]\n")
-LOOP(ordered_mix, "ldapur x9,[%1]\n ldapur x10,[%1,#8]\n add x9,x9,x10\n ldapur x11,[%1,#64]\n eor x9,x9,x11\n stlur x9,[%1,#128]\n")
+/* Three loads and a store with some arithmetic: apart in memory, and with the store read back next time. */
+#define MIX(load, store, back)                                                                                         \
+    load " x9,[%1]\n " load " x10,[%1,#8]\n add x9,x9,x10\n " load " x11,[%1,#" back "]\n eor x9,x9,x11\n " store      \
+         " x9,[%1,#128]\n"
+LOOP(apart_plain, MIX("ldur", "stur", "64"))
+LOOP(apart_loads, MIX("ldapur", "stur", "64"))
+LOOP(apart_stores, MIX("ldur", "stlur", "64"))
+LOOP(apart_both, MIX("ldapur", "stlur", "64"))
+LOOP(back_plain, MIX("ldur", "stur", "128"))
+LOOP(back_loads, MIX("ldapur", "stur", "128"))
+LOOP(back_stores, MIX("ldur", "stlur", "128"))
+LOOP(back_both, MIX("ldapur", "stlur", "128"))
 
 static int check_order_cost(void)
 {
-    double plain = plain_mix(), ordered = ordered_mix();
-    printf("%.2f ns plain, %.2f ns ordered, %.1fx", plain, ordered, ordered / plain);
+    printf("ns, plain / ordered loads / ordered stores / both: %.2f %.2f %.2f %.2f, reading the store back: "
+           "%.2f %.2f %.2f %.2f",
+           apart_plain(), apart_loads(), apart_stores(), apart_both(), back_plain(), back_loads(), back_stores(),
+           back_both());
     return 0;
 }
 
@@ -186,7 +197,7 @@ static const struct
     {"memory below 4 GB", check_low},
     {"fixed addresses above 4 GB", check_above_4g},
     {"a 4 GB window for a 32-bit program", check_window},
-    {"cost of x86 memory order in software", check_order_cost},
+    {"cost of x86 memory order", check_order_cost},
 };
 
 int main(int argc, char **argv)

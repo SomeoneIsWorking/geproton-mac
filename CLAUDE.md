@@ -13,3 +13,7 @@ A test run never goes full screen, grabs the display or takes focus (the user re
 ## Games are test cases for the runner
 
 The user cares about geproton-mac, not about playing any one game (the user, 2026-12-09 on the Mac, said the interest is geproton-mac itself, not playing Zuma). A game's bug is reported as what it shows about the runner, and fixed in the runner. Don't offer ways to play a game, such as an older release or a setting that hides the problem.
+
+## Running x86 code on arm64 is "translation" and "dynamic recompilation"
+
+Use those two terms in replies and docs (the user, 2026-12-24 on the Mac): FEX is a dynamic recompiler, and what it does to a program is translation. Not "emulation", and not "in software", which suggests an interpreter.
