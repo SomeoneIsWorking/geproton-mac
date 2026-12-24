@@ -1,6 +1,6 @@
 # Native arm64 runner with FEX: x87 translated to the host's floating point
 
-Status: resumed by the user, 2026-12-24 on the Mac (`0008-mac-work-resumed.md`), after being parked on 2026-12-09. Research done, nothing built.
+Status: resumed by the user, 2026-12-24 on the Mac (`0008-mac-work-resumed.md`), after being parked on 2026-12-09. The first question is answered below; nothing built yet.
 
 ## The user's requests
 
@@ -23,6 +23,84 @@ The user, 2026-12-09 on the Mac:
 - Wine could be dropped as well, since xmen2 and bl2 already run without it on their own native
   layers; build one generic native layer instead (2026-12-09): a title-neutral native Win32 layer over x86port in place of Wine, generalising
   what those ports' own layers do.
+
+## Can it run without the entitlement? (2026-12-24)
+
+**64-bit programs: yes. 32-bit programs: not in the way every project does it.** Nothing here needs a
+developer account, SIP off or a security setting.
+
+Measured on the M2, macOS 26.7.3, with `tests/arm64/host_limits.c` (`build-host.sh` builds and runs it),
+a native program signed ad hoc:
+
+| Needed by | What | Result |
+|---|---|---|
+| both | x18 kept for Windows' thread block | works: 16 threads x 2000 checks, none lost, with `com.apple.security.custom-x18-abi-toggle`, an entitlement any ad hoc signature may carry. Without it the process is aborted. A child made by `fork` alone loses the mode until it execs |
+| both | running generated code | works, with `MAP_JIT` and by flipping a page from writable to executable |
+| both | 4 KB pages | refused (`posix_spawn`: malformed Mach-O), so pages are 16 KB |
+| both | x86 memory order in hardware | refused (`thread_set_x86_64_compat`: failure), so the emulator orders memory in software |
+| 32-bit | memory below 4 GB | refused at every address tried |
+| 32-bit | an aligned 4 GB window higher up | works |
+
+So `os_set_custom_x18_abi_enabled()` replaces the TEB-in-a-pthread-key commit `cde5070f` even without
+the restricted entitlement: x18 is the TEB, as Windows code expects, and no compiler change is needed.
+The line below that says 32-bit code can't run without the entitlement holds for a 32-bit address used
+directly as a host address.
+
+### 64-bit route
+
+Native arm64 Wine with FEX's ARM64EC DLL on 16 KB pages. Wine's shared data page moves above 4 GB
+(`WINE_HIGH_USER_SHARED_DATA` in Hadron, `WINE_USER_SHARED_DATA` here). Hadron ships this as its
+`--dev` build, "64-bit programs only", and Irz-Z/wine-macos-native ran an x86-64 program with audio on
+macOS 26.6.2 (both read, not run here). The costs:
+
+- Memory order in software. A tight loop of three loads and a store took 0.33-0.44 ns plain and
+  0.91-1.16 ns ordered, 2.5 to 3.2 times as long. That is the worst case, with everything in the
+  nearest cache; a game's figure needs a game. Rosetta uses the hardware mode, so an unentitled
+  runner may well be slower than Rosetta on 64-bit games. This decides whether the route is worth
+  shipping, so it is measured first.
+- 16 KB pages: guard pages and partly freed pages that share a host page misbehave (Hadron's Wine
+  patches 0028-0030 and FEX patches 0002-0003 cover the cases it met).
+- A 64-bit program with a fixed low base address, or one that reads 0x7ffe0000 directly, fails.
+
+### 32-bit routes
+
+1. **Rosetta, as now.** The current runner keeps 32-bit games. No work. Rosetta is whole through macOS
+   27, and Apple keeps a subset for older games after it.
+2. **A 4 GB window.** The program's address A lives at window + A. The emulator adds the window's base
+   to every access (arm64 does it within the load or store for most of them), and Wine converts
+   every pointer that crosses between 32-bit and 64-bit code. In the `geproton-macos` branch that is 745
+   thunks in `wow64` and `wow64win` with about 1300 conversions, plus 23 files on the Unix side
+   (counted with grep), and DXMT's own thunks. Memory order in software comes on top. Weeks of work,
+   and a fork that conflicts with every Wine update. Only Irz-Z describes this
+   (`docs/32bit-design.md`), with nothing built as of 2026-10-17.
+3. **Another project's signed loader.** Hadron's release holds a Wine loader Apple has approved, and its
+   `CONTRIBUTING.md` documents running libraries built by others under it ("the signed loader accepts
+   libraries it was not signed with"). It would give 32-bit, 4 KB pages and hardware memory order
+   without an account. It has only been run on macOS 27, this Mac has 26.7.3, and the runner would
+   depend on a stranger's certificate, which its owner or Apple can withdraw. The user's call; nothing
+   of it was downloaded.
+4. **A free Apple account.** Wine's wiki still says paid only, and that work to allow free accounts is
+   under way (read 2026-12-24).
+
+Recommendation: 64-bit goes native, 32-bit stays on Rosetta, and route 2 waits until Rosetta's end is
+near or route 4 has failed to arrive.
+
+### What changed upstream since 2026-12-09
+
+- Wine 12.0-rc3 (2026-12-18) carries the arm64 macOS support; its loader still needs the restricted
+  entitlement as built, so an unentitled build needs the high shared data page.
+- FEX merged macOS fixes to its Windows side (`CTR_EL0` from the registry, cache line size); upstream
+  accepts no AI-written code, so changes stay in the user's fork.
+- iagodpassos/wine-macos-arm64 packages upstream Wine with Mach9's patches, signed, macOS 27 only.
+
+### Order from here
+
+1. A 64-bit console program under arm64 Wine 12.0-rc and FEX's ARM64EC DLL, unentitled, built in CI.
+   Upstream Wine rather than GE's 11, since the arm64 work is already in it; GE's patches come after
+   the route has proved its worth.
+2. The same program's speed against the Rosetta runner, single and multithreaded. If software memory
+   order loses badly, stop there and record it.
+3. DXMT for arm64 (the CI build gains an arm64 LLVM and an ARM64X target), then a 64-bit D3D11 game.
 
 ## The problem
 
@@ -247,7 +325,7 @@ under Rosetta, so it presumably has an equivalent (inferred, not checked).
 The milestone is a 32-bit x86 test exe running under arm64 Wine with FEX's WoW64 side on this Mac,
 printing a result. My recommendation follows. Sizes are rough, for one agent.
 
-Before step 1, the user decides two things:
+The steps below assume the entitlement; "Order from here" above replaces them. Before step 1, the user decides two things:
 
 - **A paid Apple Developer membership** and a provisioning profile for this Mac. Without the
   entitlement there's no 4 KB mode, no low 4 GB and no hardware TSO, so 32-bit code can't run.
