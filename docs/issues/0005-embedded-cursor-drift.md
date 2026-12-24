@@ -1,3 +1,14 @@
+---
+id: 5
+title: "The embedded game's cursor drifts and judders"
+status: investigating
+symptom: cursor drift inside openSU
+state_items: [S006]
+tags: [runner]
+created: 2026-12-09
+updated: 2026-12-09
+---
+
 # The embedded game's cursor drifts and judders
 
 Status: fixed in GE-Proton11-12-macos-8 (Wine `03e3fa1b`), waiting on the user's check by eye on the Air. openSU's record: issue 274; the agreed contract is in openSU's

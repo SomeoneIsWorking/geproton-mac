@@ -1,3 +1,14 @@
+---
+id: 3
+title: "Zuma's Revenge on its D3D9 renderer boots slowly and runs below 1 fps"
+status: open
+symptom: slow boot, below 1 fps
+state_items: [S003]
+tags: [runner]
+created: 2026-12-09
+updated: 2026-12-10
+---
+
 # Zuma's Revenge on its D3D9 renderer boots slowly and runs below 1 fps
 
 Status: open, cause unknown. The read-back cost in d3d9 is fixed (DXMT fccf1d6) and the test runs'

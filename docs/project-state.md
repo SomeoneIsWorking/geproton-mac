@@ -1,0 +1,21 @@
+# State
+
+Current focus: S008 (plan 8, then plan 7).
+
+| ID | Capability | State | Evidence or gap | Goals |
+|---|---|---|---|---|
+| S001 | 32-bit and 64-bit programs run on the x86_64 runner under Rosetta | verified | README, Releases | G001 |
+| S002 | Direct3D 10 and 11 on Metal | verified | `tests/d3d11_device.c`, Tacklebox (README) | G002 |
+| S003 | Direct3D 8 and 9 on Metal | partial | the fork's tests pass; issues 2, 3, 4 open | G002 |
+| S004 | DirectDraw on Metal | verified | the fork's `tests/ddraw`; issue 1 | G002 |
+| S005 | XNA games on FNA, with their videos | partial | Dust plays its splash; the frame rate read on a prefix's first run is wrong (README, 2026-12-05) | G001 |
+| S006 | Games draw inside openSU | partial | embedding verified on -2 and later; issue 5 awaits the user's check | G003 |
+| S007 | openSU can fetch runner releases | verified | public releases, newest `GE-Proton11-12-macos-10` | G003 |
+| S008 | DXMT built without Xcode on this Mac | partial | `scripts/release-dxmt.sh`; first hosted build under test (plan 8) | G005 |
+| S009 | 64-bit programs on native arm64 | missing | allowed by macOS as measured (plan 7); build under way | G004 |
+| S010 | 32-bit programs on native arm64 | blocked | macOS refuses memory below 4 GB without Apple's entitlement (plan 7) | G004 |
+
+## Comparison baseline
+
+The x86_64 runner under Rosetta 2 is what the arm64 one is measured against; CrossOver and GE-Proton on
+Linux are what a game's behaviour is compared with.

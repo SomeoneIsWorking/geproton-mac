@@ -251,7 +251,7 @@ frames 50 to 666 in 5.15 s (about 120 fps).
   `d3d8_triangle.c` (i386, x86_64), `d3d9_triangle.c`, `d3d9_fixed_function.c`, `d3d9_shaders.c`
   (i386) and `d3d9_textures.c` pass; Zuma's Revenge loads in 49 s on its D3D9 renderer and runs its
   title at about 14 fps embedded (1600 presents in the 111 s after loading). The rest of its frame is
-  outside d3d9 (`docs/issues/zuma-d3d9-slow.md`).
+  outside d3d9 (`docs/issues/0003-zuma-d3d9-slow.md`).
   sha256 `5e5ca7f46b17976f7fb5c53136d44016ff5de2419449efc7a7c3b7c5a396ad93`.
 - `GE-Proton11-12-macos-9`: Direct3D 8 on Metal (DXMT's `d3d8.dll` on its d3d9, from DXVK's d3d8)
   and SSE float math in 32-bit DXMT: DXMT `efa11cc1`; Wine as in -8, FNA as in -4. Built on the
@@ -337,7 +337,7 @@ installs that build after checking it against `dxmt/BUILD` (`--remove` puts wine
 `package-runner.sh` calls it.
 
 DirectDraw, D3D9, D3D10 and D3D11 run on Metal through DXMT, from the user's fork
-SomeoneIsWorking/dxmt (branch `d3d9`), which adds d3d9 and ddraw front ends. The design and milestones are in `docs/plans/d3d9-metal.md`. Vulkan runs through MoltenVK.
+SomeoneIsWorking/dxmt (branch `d3d9`), which adds d3d9 and ddraw front ends. The design and milestones are in `docs/plans/0006-d3d9-metal.md`. Vulkan runs through MoltenVK.
 DXVK doesn't run on MoltenVK: DXVK 3.1.1 turns the device down with "Device does not support
 required feature 'geometryShader'" (measured 2026-11-19 with `tests/d3d9_device.c`), because Metal
 has no geometry shaders and DXVK requires them for every API.

@@ -1,9 +1,17 @@
+---
+id: 6
+title: "D3D9 (and DirectDraw) on Metal through DXMT"
+status: done
+created: 2026-12-08
+updated: 2026-12-10
+---
+
 # D3D9 (and DirectDraw) on Metal through DXMT
 
 Status: milestones 1-9 done (2026-12-09). Design below; milestones at the end.
 
 The user, 2026-12-08 on the Mac, after Zuma's Revenge showed a white window on wined3d over OpenGL
-(`docs/issues/zuma-revenge-white-screen.md`), ruled out OpenGL, asked why the first attempt ran
+(`docs/issues/0001-zuma-revenge-white-screen.md`), ruled out OpenGL, asked why the first attempt ran
 through Vulkan rather than Metal, and then asked for Metal.
 
 So D3D9 games draw on Metal directly through our DXMT fork (SomeoneIsWorking/dxmt), built from
@@ -302,7 +310,7 @@ DXMT's own ddraw (4), which was in progress.
    Released 2026-12-09 as `GE-Proton11-12-macos-6` (see the README's Releases).
 9. D3D8 off wined3d. The user, 2026-12-09 on the MacBook Air in openSU on -7 (openSU issue 273):
    Zuma's options say "Hi-Res mode is not recommended for your machine, and could cause problems...",
-   and enabling it anyway didn't work: it reverted on its own. Cause (`docs/issues/zuma-hi-res-not-recommended.md`):
+   and enabling it anyway didn't work: it reverted on its own. Cause (`docs/issues/0004-zuma-hi-res-not-recommended.md`):
    the game asks Wine's D3D8 (wined3d over OpenGL) for the card, whose driver file `aticfx32.dll`
    doesn't exist and whose "Apple M2" matches none of PopCap's names, so it runs in software and
    forces Hi-Res off. The fix: `src/d3d8` in the DXMT fork, ported from DXVK's d3d8 (zlib, copied

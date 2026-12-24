@@ -1,3 +1,14 @@
+---
+id: 2
+title: "Zuma's Revenge takes 45 s to start"
+status: open
+symptom: long black screen at start
+state_items: [S003]
+tags: [runner]
+created: 2026-12-09
+updated: 2026-12-09
+---
+
 # Zuma's Revenge takes 45 s to start
 
 Status: open.

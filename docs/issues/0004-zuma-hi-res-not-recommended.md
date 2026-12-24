@@ -1,3 +1,14 @@
+---
+id: 4
+title: "Zuma's Revenge drops Hi-Res back to low resolution"
+status: investigating
+symptom: Hi-Res setting reverts
+state_items: [S003]
+tags: [runner]
+created: 2026-12-09
+updated: 2026-12-09
+---
+
 # Zuma's Revenge calls Hi-Res "not recommended" and drops back to low resolution
 
 Status: fixed in GE-Proton11-12-macos-9, waiting on the user's check on the Air. openSU's record: issue 273, `docs/issues/zuma-hi-res-not-recommended-mac.md`.
@@ -27,7 +38,7 @@ Measured with `scratch/d3d9/adapter_probe.c`-style probes (32-bit, through `desk
   driver; `d3d9_triangle.c` checks the file. This is right for D3D9 games, but doesn't change Zuma,
   which asks D3D8.
 - The fix at the owner: D3D8 through DXMT's d3d9 core instead of wined3d over OpenGL
-  (`docs/plans/d3d9-metal.md`, milestone 9). Done in DXMT fd9dcc0 (with c1ee8ff, 043854c);
+  (`docs/plans/0006-d3d9-metal.md`, milestone 9). Done in DXMT fd9dcc0 (with c1ee8ff, 043854c);
   `add-dxmt.sh` installs `d3d8.dll`.
 
 ## Measured with the fix, 2026-12-09 on the Mac

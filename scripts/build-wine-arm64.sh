@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build a native arm64 Wine for macOS with FEX as its x86-64 emulator, for 64-bit Windows programs
-# without Apple's restricted entitlement (docs/plans/arm64-fex.md): the pins in arm64.pin, signed ad hoc
+# without Apple's restricted entitlement (docs/plans/0007-arm64-fex.md): the pins in arm64.pin, signed ad hoc
 # with tests/arm64/x18.entitlements. Normally run on a hosted Mac by .github/workflows/wine-arm64.yml.
 # Needs Homebrew's llvm, lld, bison, flex and autoconf, cmake and ninja, and macOS 26.4 or later.
 # Result: $BUILD_ROOT/dist/wine-arm64/ (bin/wine runs from wherever the folder is put).

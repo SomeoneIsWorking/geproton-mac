@@ -1,3 +1,14 @@
+---
+id: 1
+title: "Zuma's Revenge shows a white window"
+status: resolved
+symptom: white window, nothing drawn
+state_items: [S004]
+tags: [runner]
+created: 2026-12-08
+updated: 2026-12-09
+---
+
 # Zuma's Revenge shows a white window
 
 Status: open. openSU's record of the same problem: `docs/issues/zuma-revenge-white-screen-mac.md`.
@@ -25,7 +36,7 @@ wined3d, which runs over OpenGL by default.
   ZumasRevenge\Test3D` `FailureReason="Alpha blend Not Supported"`, written 2026-12-08 14:15 UTC
   during that run. After it the game loops on 2D DirectDraw set-up (cooperative level, display mode,
   surfaces, clipper, Blt, Lock, release), about once a second, and shows nothing.
-- The user then asked for Metal instead of Vulkan (`docs/plans/d3d9-metal.md`), so the wined3d
+- The user then asked for Metal instead of Vulkan (`docs/plans/0006-d3d9-metal.md`), so the wined3d
   Vulkan work (presenting the front buffer from the Vulkan swap chain, a wined3d frame probe) was
   taken out unfinished. The fix now is DirectDraw and D3D9 on Metal per that plan.
 
