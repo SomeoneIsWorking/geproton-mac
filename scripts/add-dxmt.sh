@@ -13,7 +13,8 @@ else echo "not a runner: $R" >&2; exit 1; fi
 DLLS="d3d11 d3d10core dxgi d3d9 ddraw d3d8"
 if [ "${2:-}" = --remove ]; then
   for a in $ARCHS; do for d in $DLLS; do
-    [ -f "$L/wined3d/$a/$d.dll" ] && mv -f "$L/wined3d/$a/$d.dll" "$L/$a/$d.dll"; done
+    if [ -f "$L/wined3d/$a/$d.dll" ]; then mv -f "$L/wined3d/$a/$d.dll" "$L/$a/$d.dll"
+    elif [ -f "$R/DXMT" ]; then rm -f "$L/$a/$d.dll"; fi; done
     rm -f "$L/$a/winemetal.dll"; done
   rm -f "$L/$U/winemetal.so" "$R/DXMT"; rm -rf "$L/wined3d"; touch "$R/share/wine/wine.inf"; echo "DXMT removed from $R"; exit 0
 fi
@@ -41,7 +42,8 @@ for a in $ARCHS; do
   mkdir -p "$L/wined3d/$a"
   for d in $DLLS; do
     [ -f "$D/$a/$d.dll" ] || continue
-    [ -f "$L/wined3d/$a/$d.dll" ] || cp -c "$L/$a/$d.dll" "$L/wined3d/$a/$d.dll"
+    # a 64-bit-only Wine has no d3d8.dll to keep
+    [ -f "$L/wined3d/$a/$d.dll" ] || [ ! -f "$L/$a/$d.dll" ] || cp -c "$L/$a/$d.dll" "$L/wined3d/$a/$d.dll"
     cp -f "$D/$a/$d.dll" "$L/$a/$d.dll"
   done
   cp -f "$D/$a/winemetal.dll" "$L/$a/winemetal.dll"

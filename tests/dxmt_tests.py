@@ -6,7 +6,7 @@
 Every program runs through tests/desktop_run.py: in a virtual desktop behind the user's windows, never
 focused, in a prefix and HOME of the run's own under OUT. OUT/results.txt gets one block per program:
 its exit code and what it printed, with the addresses and times in log lines blanked, so that two runners' files can be
-compared with diff. The frame probe's pictures stay in OUT/<program>/frames. The prefix is removed at
+compared with diff. The 32-bit programs are skipped, by name, on a runner without a 32-bit side. The frame probe's pictures stay in OUT/<program>/frames. The prefix is removed at
 the end.
 
 Exits 0 if every program exited 0.
@@ -40,10 +40,14 @@ def main():
     exes.mkdir()
     env = dict(os.environ, HOME=str(home), WINEDLLOVERRIDES="mscoree,mshtml=")
     wine = a.runner.resolve() / "bin/wine"
+    has32 = (a.runner / "lib/wine/i386-windows").is_dir()
     failed, blocks = [], []
     for source, targets, libs in PROGRAMS:
         for target in targets:
             name = pathlib.Path(source).stem + ("32" if target == "i686" else "64")
+            if target == "i686" and not has32:
+                print(f"{name}: skipped, the runner has no 32-bit side", flush=True)
+                continue
             exe = exes / f"{name}.exe"
             subprocess.run([f"{target}-w64-mingw32-gcc", "-O1", "-o", exe, a.dxmt / "tests" / source,
                             *(f"-l{lib}" for lib in libs)], check=True, stderr=subprocess.DEVNULL)

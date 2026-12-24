@@ -150,6 +150,8 @@ def main():
     log = out / "game.log"
     if a.exe:
         exe = pathlib.Path(a.exe).resolve()
+        # no hidden "install Mono/Gecko?" dialog for a new prefix to wait on
+        env.setdefault("WINEDLLOVERRIDES", "mscoree,mshtml=")
         env.update(WINEPREFIX=a.prefix, WINEDEBUG=env.get("WINEDEBUG", "-all"),
                    MVK_CONFIG_LOG_LEVEL=os.environ.get("MVK_CONFIG_LOG_LEVEL", "1"))
         if a.plain:
