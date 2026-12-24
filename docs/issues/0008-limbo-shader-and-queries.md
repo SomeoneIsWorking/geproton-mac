@@ -16,6 +16,7 @@ gaps, neither special to it:
 
 1. Wine's shader compiler refused `MinFilter = linear;` in a `sampler_state`: `linear`, `point` and `texture` are keywords
    too, and it took them only in other spellings. Fixed in Wine `09d66039` (`libs/vkd3d`, `hlsl.l`): inside a state block they
-   are plain names. `tests/shader_names.c` compiles 13 variants; Microsoft's own `d3dcompiler_43.dll` gives the expected answers.
+   are plain names. The Rosetta runner's Wine had the same fault, 7 of the 13 variants wrong, fixed in `a8b906b7`.
+   `tests/shader_names.c` compiles 13 variants; Microsoft's own `d3dcompiler_43.dll` gives the expected answers.
 2. DXMT's `IDirect3DDevice9::CreateQuery` was a stub that returned no object. LIMBO doesn't check and reads through null.
    The fork's `d3d9_query.cpp` serves GPU events, visible pixels and timestamps, and `tests/d3d9/d3d9_queries.c` checks them.
