@@ -12,7 +12,7 @@ Current focus: S009 (plan 7).
 | S006 | Games draw inside openSU | partial | embedding verified on -2 and later; issue 5 awaits the user's check | G003 |
 | S007 | openSU can fetch runner releases | verified | public releases, newest `GE-Proton11-12-macos-10` | G003 |
 | S008 | DXMT built without Xcode on this Mac | verified | release `dxmt-3cec9c1`, 2026-12-24: 12 of 12 test programs on the M2, output identical to the last local build (plan 8) | G005 |
-| S009 | 64-bit programs on native arm64 | partial | a console x86-64 program runs right on the M2, 2026-12-24 (plan 7); no window or Direct3D yet | G004 |
+| S009 | 64-bit programs on native arm64 | partial | console and windowed x86-64 programs run on the M2, 2026-12-24 (plan 7); no Direct3D on Metal yet | G004 |
 | S010 | 32-bit programs on native arm64 | blocked | macOS refuses memory below 4 GB without Apple's entitlement (plan 7) | G004 |
 
 ## Comparison baseline
