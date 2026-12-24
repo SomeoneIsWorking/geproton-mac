@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build a native arm64 Wine for macOS with FEX as its x86-64 dynamic recompiler, for 64-bit Windows programs
-# without Apple's restricted entitlement (docs/plans/0007-arm64-fex.md): the pins in arm64.pin, signed ad hoc
-# with tests/arm64/x18.entitlements. Normally run on a hosted Mac by .github/workflows/wine-arm64.yml.
+# without Apple's restricted entitlement (docs/plans/0007-arm64-fex.md): the pins in arm64.pin. Wine's build signs
+# its loader ad hoc, with only the x18 entitlement. Normally run on a hosted Mac by .github/workflows/wine-arm64.yml.
 # Needs Homebrew's llvm, lld, bison, flex and autoconf, cmake and ninja, and macOS 26.4 or later.
 # Result: $BUILD_ROOT/dist/wine-arm64/ (bin/wine runs from wherever the folder is put).
 # Usage: scripts/build-wine-arm64.sh
@@ -15,7 +15,6 @@ B=$BUILD_ROOT/build/wine-arm64
 D=$BUILD_ROOT/dist/wine-arm64
 BREW=$(brew --prefix)
 JOBS=$(sysctl -n hw.ncpu)
-ENTITLEMENTS=$ROOT/tests/arm64/x18.entitlements
 mkdir -p "$BUILD_ROOT/src" "$BUILD_ROOT/build" "$BUILD_ROOT/toolchains" "$BUILD_ROOT/dist"
 
 checkout() { # folder, repository, commit
@@ -76,7 +75,5 @@ find "$D/lib/wine/aarch64-windows" -type f \( -name '*.dll' -o -name '*.exe' -o 
   -exec "$BREW/opt/llvm/bin/llvm-strip" --strip-debug {} \; 2>/dev/null || true
 rm -rf "$D/include" "$D/share/man"
 find "$D" -name '*.a' -delete
-# Wine signs the loader with the restricted entitlement, and macOS kills it without Apple's profile.
-codesign -f -s - --entitlements "$ENTITLEMENTS" "$D/lib/wine/aarch64-unix/wine.app"
 cp "$ROOT/arm64.pin" "$D/SOURCE"
 du -sh "$D"
