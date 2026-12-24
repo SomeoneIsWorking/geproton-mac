@@ -22,6 +22,7 @@ PROGRAMS = [
     ("d3d9/d3d9_shaders.c", ("i686", "x86_64"), ("d3d9", "gdi32")),
     ("d3d9/d3d9_textures.c", ("i686", "x86_64"), ("d3d9", "gdi32")),
     ("d3d9/d3d9_threads.c", ("i686", "x86_64"), ("d3d9", "gdi32")),
+    ("d3d9/d3d9_queries.c", ("i686", "x86_64"), ("d3d9", "gdi32")),
     ("ddraw/ddraw_surfaces.c", ("i686",), ("ddraw", "gdi32")),
     ("ddraw/ddraw_d3d7.c", ("i686",), ("ddraw", "gdi32")),
 ]
