@@ -42,9 +42,9 @@ DEFS="-DWINE_HIGH_USER_SHARED_DATA"
 mkdir -p "$B"
 # x86_64_CC too: the arm64ec ntdll holds one x86-64 file, which GCC's assembler rejects.
 if [ ! -f "$B/Makefile" ]; then
-  (cd "$B" && "$W/configure" --prefix="$D" --enable-archs=arm64ec,aarch64 --with-mingw \
+  (cd "$B" && "$W/configure" --prefix="$D" --enable-archs=i386,arm64ec,aarch64 --with-mingw \
     aarch64_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" arm64ec_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" \
-    x86_64_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" \
+    x86_64_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" i386_CC="${CCACHE:-} $BREW/opt/llvm/bin/clang" \
     --disable-tests --without-x --with-freetype --with-gnutls --with-ffmpeg --with-vulkan --without-gstreamer \
     --without-sdl --without-opencl --without-pcap --without-krb5 --without-cups \
     CC="${CCACHE:-} /usr/bin/clang" CXX="${CCACHE:-} /usr/bin/clang++" CPPFLAGS="$DEFS -I$DEPS/include" LDFLAGS="-L$DEPS/lib" \
@@ -56,24 +56,28 @@ rm -rf "${D:?}"
 make -C "$B" install > "$B/install.log" 2>&1 || { tail -30 "$B/install.log"; exit 1; }
 
 export PATH=$M/bin:$PATH
-cmake -S "$F" -B "$BUILD_ROOT/build/fex-arm64ec" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE="$F/Data/CMake/toolchain_mingw.cmake" -DMINGW_TRIPLE=arm64ec-w64-mingw32 \
-  -DCMAKE_INSTALL_PREFIX="$D" -DCMAKE_INSTALL_LIBDIR=lib/wine/aarch64-windows \
-  -DCMAKE_C_FLAGS="$PREFIX_MAP" -DCMAKE_CXX_FLAGS="$PREFIX_MAP" \
-  -DENABLE_LTO=False -DENABLE_ASSERTIONS=False -DENABLE_JEMALLOC_GLIBC_ALLOC=False -DBUILD_TESTING=False \
-  -DTUNE_ARCH=generic -DTUNE_CPU=none -DRANGES_NATIVE=OFF
-cmake --build "$BUILD_ROOT/build/fex-arm64ec"
-cmake --install "$BUILD_ROOT/build/fex-arm64ec" > /dev/null
+# The recompiler for 64-bit programs is an ARM64EC DLL, the one for 32-bit programs a plain arm64 one.
+for triple in arm64ec-w64-mingw32 aarch64-w64-mingw32; do
+  cmake -S "$F" -B "$BUILD_ROOT/build/fex-$triple" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_TOOLCHAIN_FILE="$F/Data/CMake/toolchain_mingw.cmake" -DMINGW_TRIPLE=$triple \
+    -DCMAKE_INSTALL_PREFIX="$D" -DCMAKE_INSTALL_LIBDIR=lib/wine/aarch64-windows \
+    -DCMAKE_C_FLAGS="$PREFIX_MAP" -DCMAKE_CXX_FLAGS="$PREFIX_MAP" \
+    -DENABLE_LTO=False -DENABLE_ASSERTIONS=False -DENABLE_JEMALLOC_GLIBC_ALLOC=False -DBUILD_TESTING=False \
+    -DTUNE_ARCH=generic -DTUNE_CPU=none -DRANGES_NATIVE=OFF
+  cmake --build "$BUILD_ROOT/build/fex-$triple"
+  cmake --install "$BUILD_ROOT/build/fex-$triple" > /dev/null
+done
 cmake -S "$F/Source/Windows/UnixLib" -B "$BUILD_ROOT/build/fex-unixlib" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
   -DCMAKE_INSTALL_PREFIX="$D" -DCMAKE_INSTALL_LIBDIR=lib/wine/aarch64-unix
 cmake --build "$BUILD_ROOT/build/fex-unixlib"
 cmake --install "$BUILD_ROOT/build/fex-unixlib" > /dev/null
-# Wine loads its x86-64 recompiler under this name.
-rm -f "$D/lib/wine/aarch64-windows/xtajit64.dll"
+# Wine loads its recompilers under these names.
+rm -f "$D/lib/wine/aarch64-windows/xtajit64.dll" "$D/lib/wine/aarch64-windows/xtajit.dll"
 cp "$D/lib/wine/aarch64-windows/libarm64ecfex.dll" "$D/lib/wine/aarch64-windows/xtajit64.dll"
+cp "$D/lib/wine/aarch64-windows/libwow64fex.dll" "$D/lib/wine/aarch64-windows/xtajit.dll"
 
-find "$D/lib/wine/aarch64-windows" -type f \( -name '*.dll' -o -name '*.exe' -o -name '*.drv' -o -name '*.sys' \) \
+find "$D"/lib/wine/{aarch64,i386}-windows -type f \( -name '*.dll' -o -name '*.exe' -o -name '*.drv' -o -name '*.sys' \) \
   -exec "$BREW/opt/llvm/bin/llvm-strip" --strip-debug {} \; 2>/dev/null || true
 # What scripts/build-dxmt.sh links an arm64 DXMT against.
 K=$BUILD_ROOT/dist/wine-arm64-sdk

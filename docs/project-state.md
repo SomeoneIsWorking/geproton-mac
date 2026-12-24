@@ -1,6 +1,6 @@
 # State
 
-Current focus: S009 (plan 7).
+Current focus: S010 (plan 7, "The 4 GB window").
 
 | ID | Capability | State | Evidence or gap | Goals |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Current focus: S009 (plan 7).
 | S007 | openSU can fetch runner releases | verified | public releases, newest `GE-Proton11-12-macos-10` | G003 |
 | S008 | DXMT built without Xcode on this Mac | verified | release `dxmt-3cec9c1`, 2026-12-24: 12 of 12 test programs on the M2, output identical to the last local build (plan 8) | G005 |
 | S009 | 64-bit programs on native arm64 | partial | x86-64 programs run on the M2 with Direct3D 8, 9 and 11 on Metal, 2026-12-24 (plan 7); Tacklebox's title at 120 fps for 1.2 times Rosetta's CPU time, the excess from memory order; input through openSU's socket works in the test program; play and heard sound untried | G004 |
-| S010 | 32-bit programs on native arm64 | blocked | macOS refuses memory below 4 GB without Apple's entitlement (plan 7) | G004 |
+| S010 | 32-bit programs on native arm64 | missing | in work since 2026-12-24: a 4 GB window at `0x7000000000` in Wine and FEX (plan 7) | G004 |
 
 ## Comparison baseline
 
