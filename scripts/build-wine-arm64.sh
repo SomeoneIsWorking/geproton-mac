@@ -3,10 +3,11 @@
 # without Apple's restricted entitlement (docs/plans/0007-arm64-fex.md): the pins in arm64.pin. Wine's build signs
 # its loader ad hoc, with only the x18 entitlement. Normally run on a hosted Mac by .github/workflows/wine-arm64.yml.
 # Needs Homebrew's llvm, lld, bison, flex and autoconf, cmake and ninja, and macOS 26.4 or later.
-# Result: $BUILD_ROOT/dist/wine-arm64/ (bin/wine runs from wherever the folder is put).
+# Result: $BUILD_ROOT/dist/wine-arm64/ (bin/wine runs from wherever the folder is put), and
+# $BUILD_ROOT/dist/wine-arm64-sdk/, the few files DXMT links against.
 # Usage: scripts/build-wine-arm64.sh
 set -euo pipefail
-case "${1:-}" in -h|--help) sed -n 2,7p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
+case "${1:-}" in -h|--help) sed -n 2,8p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
 pin() { sed -n "s/^$1: //p" "$ROOT/arm64.pin"; }
 W=$BUILD_ROOT/src/wine-arm64
@@ -73,6 +74,12 @@ cp "$D/lib/wine/aarch64-windows/libarm64ecfex.dll" "$D/lib/wine/aarch64-windows/
 
 find "$D/lib/wine/aarch64-windows" -type f \( -name '*.dll' -o -name '*.exe' -o -name '*.drv' -o -name '*.sys' \) \
   -exec "$BREW/opt/llvm/bin/llvm-strip" --strip-debug {} \; 2>/dev/null || true
+# What scripts/build-dxmt.sh links an arm64 DXMT against.
+K=$BUILD_ROOT/dist/wine-arm64-sdk
+rm -rf "${K:?}"; mkdir -p "$K/bin" "$K/lib/wine/aarch64-windows" "$K/lib/wine/aarch64-unix"
+cp "$D/bin/winebuild" "$K/bin/"
+cp "$D"/lib/wine/aarch64-windows/lib{winecrt0,ntdll,dbghelp}.a "$K/lib/wine/aarch64-windows/"
+cp "$D"/lib/wine/aarch64-unix/{winemac,ntdll}.so "$K/lib/wine/aarch64-unix/"
 rm -rf "$D/include" "$D/share/man"
 find "$D" -name '*.a' -delete
 cp "$ROOT/arm64.pin" "$D/SOURCE"

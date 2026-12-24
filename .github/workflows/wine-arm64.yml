@@ -58,8 +58,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tar -czf wine-arm64.tar.gz -C "$BUILD_ROOT/dist" wine-arm64
-          shasum -a 256 wine-arm64.tar.gz
-          gh release upload "$RELEASE" wine-arm64.tar.gz --clobber -R "$GITHUB_REPOSITORY"
+          tar -czf wine-arm64-sdk.tar.gz -C "$BUILD_ROOT/dist" wine-arm64-sdk
+          shasum -a 256 wine-arm64.tar.gz wine-arm64-sdk.tar.gz
+          gh release upload "$RELEASE" wine-arm64.tar.gz wine-arm64-sdk.tar.gz --clobber -R "$GITHUB_REPOSITORY"
 
       - name: Run a 64-bit program
         timeout-minutes: 15
