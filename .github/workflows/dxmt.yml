@@ -1,0 +1,66 @@
+# Builds DXMT (scripts/build-dxmt.sh) on a hosted Mac, since the user's Mac has no Xcode, and attaches it
+# to the draft release dxmt-<short sha>. scripts/release-dxmt.sh makes that draft and starts this.
+name: DXMT
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full 40-character commit of SomeoneIsWorking/dxmt
+        required: true
+
+concurrency:
+  group: dxmt
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      # outside the runner's home folder, so no home path is compiled into the files
+      BUILD_ROOT: /private/tmp/geproton
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      TOOLCHAINS: dxmt-toolchains-llvm-15.0.7-x86_64-wine-8.16-v1
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: brew install mingw-w64 uv
+
+      - name: Restore toolchains
+        id: toolchains
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: ${{ env.TOOLCHAINS }}
+          path: /private/tmp/geproton/toolchains
+
+      - name: Build toolchains
+        if: steps.toolchains.outputs.cache-hit != 'true'
+        run: scripts/build-dxmt.sh --toolchains
+
+      - name: Save toolchains
+        if: steps.toolchains.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: ${{ env.TOOLCHAINS }}
+          path: /private/tmp/geproton/toolchains
+
+      - name: Build DXMT
+        run: scripts/build-dxmt.sh "$COMMIT"
+
+      - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="dxmt-${COMMIT:0:7}"
+          tar -czf "$name.tar.gz" -C "$BUILD_ROOT/dist/dxmt-dl" "$name"
+          shasum -a 256 "$name.tar.gz"
+          gh release upload "$name" "$name.tar.gz" --clobber -R "$GITHUB_REPOSITORY"

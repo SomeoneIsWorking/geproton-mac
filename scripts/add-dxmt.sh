@@ -16,16 +16,21 @@ if [ "${2:-}" = --remove ]; then
 fi
 if [ -z "${2:-}" ]; then
   build=$(sed -n 's/^build: //p' "$ROOT/dxmt/BUILD")
-  read -r repo sha <<<"$(sed -n 's/^source: //p' "$ROOT/dxmt/BUILD")"
-  D=$BUILD_ROOT/dist/dxmt-dl/$build
-  [ -f "$D/SHA256SUMS" ] || { echo "no $D: check out $repo at $sha and run scripts/build-dxmt.sh <checkout>" >&2; exit 1; }
-  sed -n '/^# SHA256SUMS of the build$/,$p' "$ROOT/dxmt/BUILD" | tail -n +2 | cmp -s - "$D/SHA256SUMS" ||
+  dl=$BUILD_ROOT/dist/dxmt-dl
+  D=$dl/$build
+  if [ ! -f "$D/SHA256SUMS" ]; then
+    mkdir -p "$dl"
+    curl -fsSL --retry 3 "https://github.com/SomeoneIsWorking/geproton-mac/releases/download/$build/$build.tar.gz" -o "$dl/$build.tar.gz"
+    tar -xzf "$dl/$build.tar.gz" -C "$dl"
+    rm "$dl/$build.tar.gz"
+  fi
+  echo "$(sed -n 's/^sums: //p' "$ROOT/dxmt/BUILD")  $D/SHA256SUMS" | shasum -a 256 -c --quiet - ||
     { echo "$D differs from dxmt/BUILD's sums" >&2; exit 1; }
 else
   D=$2
 fi
 [ -f "$D/x86_64-unix/winemetal.so" ] || { echo "no DXMT build in $D" >&2; exit 1; }
-(cd "$D" && shasum -a 256 -c --quiet SHA256SUMS) || { echo "DXMT sums don't match" >&2; exit 1; }
+"$ROOT/scripts/check-sums.sh" "$D"
 # DirectDraw is 32-bit only; D3D8 runs on DXMT's d3d9
 for d in d3d9 ddraw d3d8; do [ -f "$D/i386-windows/$d.dll" ] || { echo "$D has no $d.dll: build it with -Denable_d3d9=true" >&2; exit 1; }; done
 for a in x86_64-windows i386-windows; do
