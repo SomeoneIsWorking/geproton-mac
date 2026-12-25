@@ -42,3 +42,11 @@ in turn, the raise tried through an inserted library:
 | realtime (97) | 4 ms in 1 of 6 | none | 23.4 / 28.5 us |
 
 The realtime band helps no more and slows every request, so the server takes 63.
+
+All of it together, the finished build against `wine-arm64-c1c2164`, 8 plays each in turn, 8 programs computing: 2166 ms lost in 8
+of 8 plays before, 42 ms in 3 of 8 after. On a quiet Mac `tests/sound_test.py` passes 20 of 20 and the refilling thread never
+waits longer than 12 ms.
+
+LIMBO on that build, 2026-12-25: 134 s of play, no gap after the sound's fade-in.
+
+Released for arm64 in `wine-arm64-53d7a28`. The Rosetta release is being built.
