@@ -18,11 +18,16 @@ buffers from a thread of its own, and that thread was late.
 `tests/sound_test.py --api stream --load 8` shows it without the game: four buffers of 256 frames, 23 ms, refilled as they
 come back, with eight programs computing alongside. `--priority` sets the refilling thread's Windows priority.
 
-Two causes:
+Three causes:
 
 - **The runner:** every wakeup of a Windows thread passes through `wineserver`, whose only thread ran at ordinary priority. A
   time-critical thread was as late as the server. `server/thread.c:init_threading` now gives it the highest fixed priority,
   63 (Wine `d4793dfe` on arm64, `f6a405f9` on Rosetta).
+- **The arm64 driver's period:** newer Wine reports the device's own buffer, 512 frames or 10.67 ms, as the default period.
+  XAudio2 mixes 10 ms at a time, so about every fifteenth period it mixed twice and took 20 ms from a game's 23 ms at once:
+  the refilling thread's longest wait was 19 ms on a quiet Mac, 10 ms on Rosetta, whose older driver says 10 ms. The driver
+  also set the device's buffer in the stream's sample rate, so each 44.1 kHz stream shortened the next one's period. It now
+  says 10 ms, as Windows does, and converts (Wine `53d7a28d`, arm64 only).
 - **The test session:** macOS caps every thread of a background session at priority 20, below ordinary programs, so sound
   threads had no priority at all there. `tests/uncapped.py` now runs `sound_test.py` and `desktop_run.py` as an interactive
   launchd job. LIMBO's holes and the figures of issue 9 were taken with the cap.
