@@ -46,8 +46,27 @@ jobs:
           restore-keys: wine-rosetta-ccache-
           path: /private/tmp/geproton/ccache
 
+      - name: Host libraries, cached
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: wine-rosetta-deps-${{ hashFiles('scripts/build-deps.sh') }}
+          path: |
+            /private/tmp/geproton/build/deps
+            /private/tmp/geproton/build/deps-src
+
       - name: Host libraries
+        if: steps.deps.outputs.cache-hit != 'true'
         run: scripts/build-deps.sh
+
+      - name: Save host libraries
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: wine-rosetta-deps-${{ hashFiles('scripts/build-deps.sh') }}
+          path: |
+            /private/tmp/geproton/build/deps
+            /private/tmp/geproton/build/deps-src
 
       - name: Wine
         run: scripts/prep-wine.sh && scripts/build-wine.sh
