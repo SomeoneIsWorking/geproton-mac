@@ -44,6 +44,9 @@ Any 32-bit program shows it. Two causes, both in Wine:
   instead of FEX's `xtajit.dll`. `wow64: get_cpu_dll_name` now skips that name on arm64.
 - `system32` has no `xtajit64.dll` until the update has copied it, so the services that start before (RpcSs, plugplay and
   others) ended with c0000135, and COM was missing for that first session. `ntdll: load_arm64ec_module` now takes it from the runner.
+  The first try looked in `x86_64-windows`, which the arm64 runner lacks, and `smoke.sh` passed because its running session
+  still held the DLL in memory. It ends the session first now, and `ntdll: pe_dir` names `aarch64-windows`. In a copy of a
+  prefix made by the Rosetta runner, every service starts during the first update.
 
 `tests/arm64/smoke.sh` puts a prefix in both states and runs a program in each.
 

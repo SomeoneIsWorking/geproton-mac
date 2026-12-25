@@ -64,9 +64,14 @@ for media in pattern.wmv pattern.mp4; do
 done
 # what a prefix made by the Rosetta runner lacks (docs/issues/0012-dotnet-and-old-prefixes-on-arm64.md)
 "$WINE" reg add 'HKLM\Software\Microsoft\Wow64\x86' /ve /d wow64cpu.dll /f
+"$1/bin/wineserver" -k || true # a running session holds the DLL in memory
+"$1/bin/wineserver" -w || true
 rm -f "$WINEPREFIX/drive_c/windows/system32/xtajit64.dll"
 run "$OUT/shared_data32.exe"
 run "$OUT/shared_data64.exe"
+"$1/bin/wineserver" -k || true
+"$1/bin/wineserver" -w || true
+[ ! -e "$WINEPREFIX/drive_c/windows/system32/xtajit64.dll" ] || { echo "xtajit64.dll came back"; failed=1; }
 export WINEBOOTSTRAPMODE=1 # as while the prefix is updated
 run "$OUT/shared_data64.exe"
 "$1/bin/wineserver" -k || true
