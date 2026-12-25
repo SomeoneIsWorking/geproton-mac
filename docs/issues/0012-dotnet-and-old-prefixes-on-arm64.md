@@ -1,7 +1,7 @@
 ---
 id: 12
 title: ".NET Framework 4 does not install on the arm64 runner, and 32-bit programs die in a Rosetta-made prefix"
-status: investigating
+status: resolved
 symptom: a Windows .NET or XNA game never opens a window on the arm64 runner; LIMBO closes at once in a prefix GE-Proton made
 state_items: [S005, S010]
 tags: [wine, fex, dotnet, prefix]
@@ -30,7 +30,7 @@ handler finishes it (`Source/Windows/Common/SharedDataPage.h`).
 It takes fumarole's steps to see the crash: `mscoree` set to native, Wine's placeholder `mscoree.dll` files deleted, and the
 installer told it runs on Windows XP. Without them it ends well and leaves out Microsoft's `mscoree.dll`.
 
-The arm64 release has no `fna/` folder either, so XNA games also need that added once .NET runs.
+The arm64 release carries `fna/` too.
 
 ## A Rosetta-made prefix
 
@@ -53,3 +53,12 @@ Any 32-bit program shows it. Two causes, both in Wine:
 Limit: the way back is closed. Once the arm64 runner has made or updated a prefix, the Rosetta runner can't start in it
 ("could not load kernel32.dll, status c000007b"), since its Wine rejects arm64 system files. The files of the games and their
 saves are untouched, but a Rosetta run needs a prefix of its own.
+
+## Released
+
+`wine-arm64-df571d4-fex-829c048`, checked on the M2 on 2026-12-25. .NET 4.0 installed in 125 s on the build before it, which differs only in where the
+services' DLL is looked for. On this one a .NET program runs in 32 and 64 bits, and Dust plays its opening video and reaches
+its title screen with sound. A copy of a Rosetta-made prefix updates with every service started but winebth (Bluetooth).
+
+`wineboot -u` by hand in a prefix with .NET waits at a message box of Microsoft's `mscoree.dll`, which Wine registers. With
+`WINEDLLOVERRIDES="mscoree=;mshtml="`, as fumarole sets it, the update takes 7 s.

@@ -1,7 +1,7 @@
 ---
 id: 14
 title: "A thread started in another program can hang on arm64"
-status: investigating
+status: resolved
 symptom: on a busy Mac, a program that allocates memory in another one and starts a thread there waits for ever (child_process64.exe, "failed step run a thread")
 state_items: [S010]
 tags: [wine, fex, runner]
@@ -20,3 +20,5 @@ so a thread that read only the first and went to sleep kept the lock, and each n
 Wine now passes both on together, once "after" is there (Wine fork, `ad9e809`, `wow64/syscall.c` for 32-bit programs and
 `ntdll/signal_arm64ec.c` for 64-bit ones). 200 of 200 runs passed on a busy Mac. `tests/arm64/smoke.sh` runs it 60 times
 that way.
+
+Released in `wine-arm64-df571d4-fex-829c048`: 60 of 60 passed on GitHub Actions.
