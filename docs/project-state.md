@@ -8,7 +8,7 @@ Current focus: S010 (plan 7, "The 4 GB window").
 | S002 | Direct3D 10 and 11 on Metal | verified | `tests/d3d11_device.c`, Tacklebox (README) | G002 |
 | S003 | Direct3D 8 and 9 on Metal | partial | the fork's tests pass, calls from two threads (issue 7) and queries (issue 8) included; issues 2, 3, 4 open | G002 |
 | S004 | DirectDraw on Metal | verified | the fork's `tests/ddraw`; issue 1 | G002 |
-| S005 | XNA games on FNA, with their videos | partial | Dust plays its splash, and on arm64 (`wine-arm64-df571d4-fex-829c048`) reaches its title screen with sound; the frame rate read on a prefix's first run is wrong (README, 2026-12-05) | G001 |
+| S005 | XNA games on FNA, with their videos | partial | Dust plays its splash, and on arm64 (`wine-arm64-df571d4-fex-829c048`) reaches its title screen with sound; its crash on some first starts is fixed in the pins and awaits a release (issue 15); the frame rate read on a prefix's first run is wrong (README, 2026-12-05) | G001 |
 | S006 | Games draw inside openSU | partial | embedding verified on -2 and later; issue 5 awaits the user's check | G003 |
 | S007 | openSU can fetch runner releases | verified | public releases, newest `GE-Proton11-12-macos-14` | G003 |
 | S008 | DXMT built without Xcode on this Mac | verified | release `dxmt-3cec9c1`, 2026-12-24: 12 of 12 test programs on the M2, output identical to the last local build (plan 8) | G005 |
