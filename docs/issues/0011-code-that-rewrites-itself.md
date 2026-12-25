@@ -53,4 +53,5 @@ A system call that writes into a trapped page, such as reading a file over code,
 
 Released in `wine-arm64-1a76d2f-fex-abc1333`. As downloaded, M2, 2026-12-25: `from_outside` and `from_outside_paused` 60 of 60 in
 both widths, all of `odd_code.c` 10 of 10, `smoke.sh` passes with `cpu_cost.c` unchanged (float 0.62 s), `sound_test.py` 20 of 20,
-`dxmt_tests.py` 16 of 16. No protected game has been run on it.
+`dxmt_tests.py` 16 of 16. LIMBO and VVVVVV run on it (plan 7). No
+protected game has been.
