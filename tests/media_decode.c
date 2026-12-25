@@ -13,7 +13,7 @@
 static HRESULT read_stream( const WCHAR *url, DWORD stream, const GUID *major, const GUID *sub, double want )
 {
     const char *name = stream == MF_SOURCE_READER_FIRST_VIDEO_STREAM ? "video" : "audio";
-    unsigned int samples = 0, changed = 0, sum, last_sum = 0, flat = 0;
+    unsigned int samples = 0, changed = 0, sum, last_sum = 0, flat = 0, jumps = 0;
     IMFSourceReader *reader;
     IMFMediaType *type;
     LONGLONG time, end = 0;
@@ -44,6 +44,8 @@ static HRESULT read_stream( const WCHAR *url, DWORD stream, const GUID *major, c
         {
             LONGLONG duration = 0;
             IMFSample_GetSampleDuration( sample, &duration );
+            /* a sample has to start where the one before ended, give or take a video frame */
+            if (samples && fabs( (time - end) / 1e7 ) > 0.1) jumps++;
             if (time + duration > end) end = time + duration;
             IMFSample_ConvertToContiguousBuffer( sample, &buffer );
             IMFMediaBuffer_Lock( buffer, &data, NULL, &size );
@@ -63,8 +65,8 @@ static HRESULT read_stream( const WCHAR *url, DWORD stream, const GUID *major, c
         }
         if (flags & (MF_SOURCE_READERF_ENDOFSTREAM | MF_SOURCE_READERF_ERROR)) break;
     }
-    printf( "%s: %u samples, %u differ from the one before, %u flat, %.2f s\n", name, samples, changed, flat, end / 1e7 );
-    if (SUCCEEDED(hr) && (samples < 10 || changed < samples / 4 || flat > samples / 2 || (want && fabs( end / 1e7 - want ) > 0.3)))
+    printf( "%s: %u samples, %u differ from the one before, %u flat, %u jumps, %.2f s\n", name, samples, changed, flat, jumps, end / 1e7 );
+    if (SUCCEEDED(hr) && (samples < 10 || jumps || changed < samples / 4 || flat > samples / 2 || (want && fabs( end / 1e7 - want ) > 0.3)))
         hr = E_FAIL;
     IMFMediaType_Release( type );
     IMFSourceReader_Release( reader );
