@@ -1,7 +1,7 @@
 #!/bin/bash
 # Make a prefix with a runner and run x86 programs in it, in a HOME of its own: tests/cpu_cost.c in 64 and 32 bits,
 # tests/child_process.c starting each other, tests/shader_names.c, tests/sse_scalar.c, tests/odd_code.c,
-# tests/shared_data.c, and tests/fixed_base.c at 0x140000000 and 0x100000000.
+# tests/shared_data.c, tests/media_decode.c on tests/media/, and tests/fixed_base.c at 0x140000000 and 0x100000000.
 # Works for the arm64 Wine and for a packaged Rosetta runner, so their lines can be compared.
 # Usage: tests/arm64/smoke.sh <runner-dir> <work-dir>   (work-dir is made and kept, prefix included)
 set -euo pipefail
@@ -14,6 +14,9 @@ for name in cpu_cost child_process shader_names sse_scalar odd_code shared_data;
   x86_64-w64-mingw32-gcc -O2 -o "$OUT/${name}64.exe" "$T/$name.c"
   i686-w64-mingw32-gcc -O2 -msse2 -mfpmath=sse -o "$OUT/${name}32.exe" "$T/$name.c"
 done
+MF="-lmfreadwrite -lmfplat -lmfuuid -lole32"
+x86_64-w64-mingw32-gcc -O2 -o "$OUT/media_decode64.exe" "$T/media_decode.c" $MF
+i686-w64-mingw32-gcc -O2 -msse2 -o "$OUT/media_decode32.exe" "$T/media_decode.c" $MF
 for base in 0x140000000 0x100000000; do
   x86_64-w64-mingw32-gcc -O2 -o "$OUT/fixed_$base.exe" "$T/fixed_base.c" \
     -Wl,--disable-dynamicbase,--disable-reloc-section,--image-base=$base
@@ -47,10 +50,16 @@ run "$OUT/odd_code64.exe" -known $KNOWN
 run "$OUT/odd_code32.exe" -known $KNOWN
 run "$OUT/fixed_0x140000000.exe"
 run "$OUT/fixed_0x100000000.exe"
+for media in pattern.wmv pattern.mp4; do
+  run "$OUT/media_decode64.exe" "Z:${T//\//\\}\\media\\$media" 2
+  run "$OUT/media_decode32.exe" "Z:${T//\//\\}\\media\\$media" 2
+done
 # what a prefix made by the Rosetta runner lacks (docs/issues/0012-dotnet-and-old-prefixes-on-arm64.md)
 "$WINE" reg add 'HKLM\Software\Microsoft\Wow64\x86' /ve /d wow64cpu.dll /f
 rm -f "$WINEPREFIX/drive_c/windows/system32/xtajit64.dll"
 run "$OUT/shared_data32.exe"
+run "$OUT/shared_data64.exe"
+export WINEBOOTSTRAPMODE=1 # as while the prefix is updated
 run "$OUT/shared_data64.exe"
 "$1/bin/wineserver" -k || true
 exit $failed
