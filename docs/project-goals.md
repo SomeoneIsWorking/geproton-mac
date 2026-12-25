@@ -8,7 +8,7 @@ and inside openSU, on a runner the user controls from source.
 - **G002: Direct3D and DirectDraw draw on Metal.** Through the user's DXMT fork. OpenGL is never in the path.
 - **G003: The runner fits openSU.** A game draws inside openSU's window, and openSU finds, downloads and
   updates the runner by itself from this repo's releases.
-- **G004: No Rosetta.** The only runner is native arm64 (the user, 2026-12-25 on the Mac: no Rosetta runners any more), with x86 code translated by a dynamic recompiler inside Wine.
+- **G004: No Rosetta.** The runner is native arm64, with x86 code translated by a dynamic recompiler inside Wine.
 - **G005: It can be worked on from this Mac.** What needs Xcode is built on hosted Macs and fetched by checksum.
 
 Constraints: no Apple Developer membership, no change to SIP or any security setting, fixes to other

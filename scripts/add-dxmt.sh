@@ -2,13 +2,14 @@
 # Put DXMT (DirectDraw and D3D8/9/10/11 on Metal, dxmt/BUILD) into a packaged runner in place of wined3d's DLLs.
 # The wined3d versions are kept in lib/wine/wined3d/<arch>/; undo with --remove.
 # Usage: scripts/add-dxmt.sh <runner-dir> [dxmt-dir]   (dxmt-dir defaults to dist/dxmt-dl/<build>
-# from dxmt/BUILD)
+# from dxmt/BUILD, or from dxmt/BUILD-arm64 for a native arm64 runner)
 set -eu
 case "${1:-}" in -h|--help|"") sed -n 2,5p "$0" | sed 's/^# //'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
 R=$1; L=$R/lib/wine
-[ -d "$L/aarch64-windows" ] || { echo "not a runner: $R" >&2; exit 1; }
-ARCHS="aarch64-windows i386-windows" U=aarch64-unix BUILD=$ROOT/dxmt/BUILD
+if [ -d "$L/aarch64-windows" ]; then ARCHS="aarch64-windows i386-windows" U=aarch64-unix BUILD=$ROOT/dxmt/BUILD-arm64
+elif [ -d "$L/x86_64-windows" ]; then ARCHS="x86_64-windows i386-windows" U=x86_64-unix BUILD=$ROOT/dxmt/BUILD
+else echo "not a runner: $R" >&2; exit 1; fi
 DLLS="d3d11 d3d10core dxgi d3d9 ddraw d3d8"
 if [ "${2:-}" = --remove ]; then
   for a in $ARCHS; do for d in $DLLS; do

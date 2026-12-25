@@ -1,0 +1,95 @@
+# Builds the Rosetta runner (x86_64 Wine from wine.pin, with DXMT and FNA) as a release is built locally (README, Build),
+# runs a 64-bit and a 32-bit program in it, and attaches it to the draft release named by the input, which must exist.
+name: Wine Rosetta
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Draft release to attach GE-Proton11-12-macos-x86_64.tar.gz to
+        required: true
+
+concurrency:
+  group: wine-rosetta
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 240
+    env:
+      # outside the runner's home folder, so no home path is compiled into the files
+      BUILD_ROOT: /private/tmp/geproton
+      CCACHE: ccache
+      CCACHE_DIR: /private/tmp/geproton/ccache
+      CCACHE_BASEDIR: /private/tmp/geproton
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      GH_TOKEN: ${{ github.token }}
+      RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: |
+          arch -x86_64 /usr/bin/true || sudo softwareupdate --install-rosetta --agree-to-license
+          brew install llvm lld autoconf bison flex ccache cmake mingw-w64 nasm ninja
+          # Homebrew's own mono has no msbuild, which FNA.NetStub needs
+          brew install --cask mono-mdk
+          echo /Library/Frameworks/Mono.framework/Commands >> "$GITHUB_PATH"
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: wine-rosetta-ccache-${{ github.run_id }}
+          restore-keys: wine-rosetta-ccache-
+          path: /private/tmp/geproton/ccache
+
+      - name: Host libraries, cached
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: wine-rosetta-deps-${{ hashFiles('scripts/build-deps.sh') }}
+          path: |
+            /private/tmp/geproton/build/deps
+            /private/tmp/geproton/build/deps-src
+
+      - name: Host libraries
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: scripts/build-deps.sh
+
+      - name: Save host libraries
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: wine-rosetta-deps-${{ hashFiles('scripts/build-deps.sh') }}
+          path: |
+            /private/tmp/geproton/build/deps
+            /private/tmp/geproton/build/deps-src
+
+      - name: FNA
+        run: scripts/build-fna.sh
+
+      - name: Wine
+        run: scripts/prep-wine.sh && scripts/build-wine.sh
+
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          key: wine-rosetta-ccache-${{ github.run_id }}
+          path: /private/tmp/geproton/ccache
+
+      - name: Package
+        run: scripts/package-runner.sh && scripts/archive-runner.sh
+
+      - name: Attach to the draft release
+        run: gh release upload "$RELEASE" "$BUILD_ROOT"/dist/release/GE-Proton11-12-macos-x86_64.* --clobber -R "$GITHUB_REPOSITORY"
+
+      - name: Run a 64-bit and a 32-bit program
+        timeout-minutes: 15
+        run: tests/arm64/smoke.sh "$BUILD_ROOT/dist/GE-Proton11-12-macos-x86_64" "$RUNNER_TEMP/smoke"
