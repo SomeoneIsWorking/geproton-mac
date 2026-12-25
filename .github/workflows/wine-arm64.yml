@@ -34,7 +34,11 @@ jobs:
           persist-credentials: false
 
       - name: Tools
-        run: brew install llvm lld bison flex ccache mingw-w64
+        run: |
+          brew install llvm lld bison flex ccache mingw-w64
+          # for FNA: Homebrew's own mono has no msbuild, which FNA.NetStub needs
+          brew install --cask mono-mdk
+          echo /Library/Frameworks/Mono.framework/Commands >> "$GITHUB_PATH"
 
       - name: Restore compiler cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -42,6 +46,9 @@ jobs:
           key: wine-arm64-ccache-${{ github.run_id }}
           restore-keys: wine-arm64-ccache-
           path: /private/tmp/geproton/ccache
+
+      - name: FNA
+        run: scripts/build-fna.sh
 
       - name: Build
         env:
