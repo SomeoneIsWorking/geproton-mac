@@ -1,7 +1,7 @@
 # What scripts/build-wine-arm64.sh builds: WineHQ's 12.0-rc3 and FEX, each plus Hadron's patches for
 # macOS (LGPL and MIT, https://github.com/Broyojo/hadron, their authors kept), and the PE toolchain.
 wine-repo: SomeoneIsWorking/wine
-wine: 139475a611629dc32792537da9fd32ef2cc3a0a0
+wine: ad9e8099b0ffeded79d0f17a78318dffeee665be
 fex-repo: SomeoneIsWorking/FEX
 fex: 829c0485e71c4f16f2b557e28d947b9d99b9f834
 llvm-mingw: llvm-mingw-20261215-ucrt-macos-universal

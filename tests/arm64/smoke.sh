@@ -37,6 +37,14 @@ run "$OUT/cpu_cost64.exe"
 run "$OUT/cpu_cost32.exe"
 run "$OUT/child_process64.exe" "$OUT/child_process32.exe"
 run "$OUT/child_process32.exe" "$OUT/child_process64.exe"
+# docs/issues/0014-new-thread-hangs-in-a-32-bit-child.md: only on a busy Mac, about once in 20
+busy=()
+for _ in $(seq "$(sysctl -n hw.ncpu)"); do yes > /dev/null & busy+=($!); done
+hung=0
+for _ in $(seq 60); do "$WINE" "$OUT/child_process64.exe" "$OUT/child_process32.exe" > "$OUT/busy.log" 2>&1 || { hung=$((hung + 1)); cat "$OUT/busy.log"; }; done
+kill "${busy[@]}"
+echo "child_process64.exe on a busy Mac: $hung of 60 failed"
+[ $hung = 0 ] || failed=1
 run "$OUT/shader_names64.exe"
 run "$OUT/shader_names32.exe"
 run "$OUT/sse_scalar64.exe"
