@@ -2,7 +2,7 @@
 # Build a native arm64 Wine for macOS with FEX as its x86-64 dynamic recompiler, for 64-bit Windows programs
 # without Apple's restricted entitlement (docs/plans/0007-arm64-fex.md): the pins in arm64.pin. Wine's build signs
 # its loader ad hoc, with only the x18 entitlement. Normally run on a hosted Mac by .github/workflows/wine-arm64.yml.
-# DXMT (dxmt/BUILD-arm64), FNA (fna.pin), the host libraries of build-deps.sh and the licences are put in too.
+# DXMT (dxmt/BUILD), FNA (fna.pin), the host libraries of build-deps.sh and the licences are put in too.
 # Needs Homebrew's llvm, lld, bison, flex and autoconf, cmake and ninja, what build-fna.sh needs, and macOS 26.4 or later.
 # Result: $BUILD_ROOT/dist/wine-arm64/ (bin/wine runs from wherever the folder is put), and
 # $BUILD_ROOT/dist/wine-arm64-sdk/, the few files DXMT links against.
@@ -35,7 +35,7 @@ M=$BUILD_ROOT/toolchains/$(pin llvm-mingw)
 "$ROOT/scripts/get-llvm-mingw.sh" "$M"
 
 export PATH=$BREW/opt/lld/bin:$BREW/opt/bison/bin:$BREW/opt/flex/bin:$PATH:$BREW/opt/llvm/bin
-"$ROOT/scripts/build-deps.sh" arm64 > "$BUILD_ROOT/build/deps-arm64.log" 2>&1 || { tail -30 "$BUILD_ROOT/build/deps-arm64.log"; exit 1; }
+"$ROOT/scripts/build-deps.sh" > "$BUILD_ROOT/build/deps-arm64.log" 2>&1 || { tail -30 "$BUILD_ROOT/build/deps-arm64.log"; exit 1; }
 DEPS=$BUILD_ROOT/build/deps-arm64
 export PKG_CONFIG_LIBDIR=$DEPS/lib/pkgconfig PKG_CONFIG_PATH=
 DEFS="-DWINE_HIGH_USER_SHARED_DATA -DWINE_WOW64_BASE=0x7000000000"

@@ -2,10 +2,9 @@
 # Make a prefix with a runner and run x86 programs in it, in a HOME of its own: tests/cpu_cost.c in 64 and 32 bits,
 # tests/child_process.c starting each other, tests/shader_names.c, tests/sse_scalar.c, tests/odd_code.c,
 # tests/shared_data.c, tests/media_decode.c on tests/media/, and tests/fixed_base.c at 0x140000000 and 0x100000000.
-# Works for the arm64 Wine and for a packaged Rosetta runner, so their lines can be compared.
 # Usage: tests/arm64/smoke.sh <runner-dir> <work-dir>   (work-dir is made and kept, prefix included)
 set -euo pipefail
-case "${1:-}" in -h|--help|"") sed -n 2,6p "$0" | sed 's/^# //'; exit 0;; esac
+case "${1:-}" in -h|--help|"") sed -n 2,5p "$0" | sed 's/^# //'; exit 0;; esac
 T=$(cd "$(dirname "$0")/.." && pwd)
 WINE=$1/bin/wine
 OUT=$2
@@ -53,7 +52,6 @@ run "$OUT/shared_data64.exe"
 run "$OUT/shared_data32.exe"
 # docs/issues/0011-code-that-rewrites-itself.md
 KNOWN=two_views,debug_register,context_edited,x87_address
-[ -d "$1/lib/wine/aarch64-unix" ] || KNOWN=$KNOWN,own_process_write,two_views_flushed,icebp,data_same_page,from_outside_paused,from_outside
 run "$OUT/odd_code64.exe" -known $KNOWN
 run "$OUT/odd_code32.exe" -known $KNOWN
 run "$OUT/fixed_0x140000000.exe"

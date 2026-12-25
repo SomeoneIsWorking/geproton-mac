@@ -3,7 +3,7 @@ id: 10
 title: "Sound has gaps while the Mac is busy"
 status: resolved
 symptom: a game's sound drops out for 5 to 180 ms when other programs keep the processor busy
-state_items: [S001, S010]
+state_items: [S010]
 tags: [wine, sound, runner]
 created: 2026-12-25
 updated: 2026-12-25

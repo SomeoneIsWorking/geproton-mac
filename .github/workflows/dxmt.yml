@@ -1,5 +1,5 @@
 # Builds DXMT (scripts/build-dxmt.sh) on a hosted Mac, since the user's Mac has no Xcode, and attaches it
-# to the draft release dxmt-<short sha>. scripts/release-dxmt.sh makes that draft and starts this.
+# to the draft release dxmt-<short sha>-arm64. scripts/release-dxmt.sh makes that draft and starts this.
 name: DXMT
 
 on:
@@ -8,14 +8,9 @@ on:
       commit:
         description: Full 40-character commit of SomeoneIsWorking/dxmt
         required: true
-      arch:
-        description: The Rosetta runner's build (x86_64) or the native Wine's (arm64)
-        type: choice
-        options: [x86_64, arm64]
-        default: x86_64
 
 concurrency:
-  group: dxmt-${{ inputs.arch }}
+  group: dxmt
   cancel-in-progress: false
 
 permissions:
@@ -23,15 +18,14 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ inputs.arch == 'arm64' && 'macos-26' || 'macos-15' }}
+    runs-on: macos-26
     timeout-minutes: 120
     env:
       # outside the runner's home folder, so no home path is compiled into the files
       BUILD_ROOT: /private/tmp/geproton
       HOMEBREW_NO_AUTO_UPDATE: 1
-      ARCH: ${{ inputs.arch }}
-      # arm64: LLVM alone decides the key; a Wine or llvm-mingw newly pinned is fetched on top
-      TOOLCHAINS: ${{ inputs.arch == 'arm64' && 'dxmt-toolchains-llvm-15.0.7-arm64' || 'dxmt-toolchains-llvm-15.0.7-x86_64-wine-8.16-v1' }}
+      # LLVM alone decides the key; a Wine or llvm-mingw newly pinned is fetched on top
+      TOOLCHAINS: dxmt-toolchains-llvm-15.0.7-arm64
       COMMIT: ${{ inputs.commit }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -41,12 +35,7 @@ jobs:
       - name: Tools
         run: |
           brew install uv
-          if [ "$ARCH" = arm64 ]; then
-            xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
-          else
-            brew install mingw-w64
-            echo DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer >> "$GITHUB_ENV"
-          fi
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
 
       - name: Restore toolchains
         id: toolchains
@@ -57,7 +46,7 @@ jobs:
 
       - name: Build toolchains
         if: steps.toolchains.outputs.cache-hit != 'true'
-        run: scripts/build-dxmt.sh "$ARCH" --toolchains
+        run: scripts/build-dxmt.sh --toolchains
 
       - name: Save toolchains
         if: steps.toolchains.outputs.cache-hit != 'true'
@@ -67,13 +56,13 @@ jobs:
           path: /private/tmp/geproton/toolchains
 
       - name: Build DXMT
-        run: scripts/build-dxmt.sh "$ARCH" "$COMMIT"
+        run: scripts/build-dxmt.sh "$COMMIT"
 
       - name: Attach to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          name="dxmt-${COMMIT:0:7}$([ "$ARCH" = x86_64 ] || echo "-$ARCH")"
+          name="dxmt-${COMMIT:0:7}-arm64"
           tar -czf "$name.tar.gz" -C "$BUILD_ROOT/dist/dxmt-dl" "$name"
           shasum -a 256 "$name.tar.gz"
           gh release upload "$name" "$name.tar.gz" --clobber -R "$GITHUB_REPOSITORY"
