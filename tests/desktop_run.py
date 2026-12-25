@@ -277,7 +277,8 @@ def main():
         cmd = [a.wine, str(exe), *a.arg]
         cwd, what = exe.parent, "wine"
     else:
-        cmd = ["fumarole", "launch", a.appid, "--wine", a.wine, "--wrapper", str(pathlib.Path(__file__).resolve()),
+        # The host's own build would open a real window with sound.
+        cmd = ["fumarole", "launch", a.appid, "--os", "windows", "--wine", a.wine, "--wrapper", str(pathlib.Path(__file__).resolve()),
                "--log", str(out / "steamclient.log"), "--no-cloud-upload"]
         cwd, what = None, "fumarole"
     with open(log, "w") as logf:
