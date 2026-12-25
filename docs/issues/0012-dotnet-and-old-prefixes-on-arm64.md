@@ -35,4 +35,18 @@ The arm64 release has no `fna/` folder either, so XNA games also need that added
 ## A Rosetta-made prefix
 
 LIMBO (48000, 32-bit) in a prefix made by `GE-Proton11-12-macos-9` ends at once: "virtual_setup_exception stack overflow 1104
-bytes", exit code 0. In a prefix the arm64 runner made it runs with picture and sound. The cause is not known.
+bytes", exit code 0. In a prefix the arm64 runner made it runs with picture and sound.
+
+Any 32-bit program shows it. Two causes, both in Wine:
+
+- The registry names the DLL that runs 32-bit code (`HKLM\Software\Microsoft\Wow64\x86`). The Rosetta runner writes
+  `wow64cpu.dll`, which holds x86-64 code, and a prefix update keeps a value that is already there. So wow64.dll loaded that
+  instead of FEX's `xtajit.dll`. `wow64: get_cpu_dll_name` now skips that name on arm64.
+- `system32` has no `xtajit64.dll` until the update has copied it, so the services that start before (RpcSs, plugplay and
+  others) ended with c0000135, and COM was missing for that first session. `ntdll: load_arm64ec_module` now takes it from the runner.
+
+`tests/arm64/smoke.sh` puts a prefix in both states and runs a program in each.
+
+Limit: the way back is closed. Once the arm64 runner has made or updated a prefix, the Rosetta runner can't start in it
+("could not load kernel32.dll, status c000007b"), since its Wine rejects arm64 system files. The files of the games and their
+saves are untouched, but a Rosetta run needs a prefix of its own.

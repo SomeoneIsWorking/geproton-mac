@@ -47,5 +47,10 @@ run "$OUT/odd_code64.exe" -known $KNOWN
 run "$OUT/odd_code32.exe" -known $KNOWN
 run "$OUT/fixed_0x140000000.exe"
 run "$OUT/fixed_0x100000000.exe"
+# what a prefix made by the Rosetta runner lacks (docs/issues/0012-dotnet-and-old-prefixes-on-arm64.md)
+"$WINE" reg add 'HKLM\Software\Microsoft\Wow64\x86' /ve /d wow64cpu.dll /f
+rm -f "$WINEPREFIX/drive_c/windows/system32/xtajit64.dll"
+run "$OUT/shared_data32.exe"
+run "$OUT/shared_data64.exe"
 "$1/bin/wineserver" -k || true
 exit $failed
