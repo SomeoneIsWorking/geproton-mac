@@ -54,6 +54,11 @@ Limit: the way back is closed. Once the arm64 runner has made or updated a prefi
 ("could not load kernel32.dll, status c000007b"), since its Wine rejects arm64 system files. The files of the games and their
 saves are untouched, but a Rosetta run needs a prefix of its own.
 
+fumarole gives each kind of runner its own since `05b1a95` (`prefix`, and `prefix-arm64` or `prefix-x86_64` beside it, with
+the same saves), so `tests/desktop_run.py` leaves making and picking it to fumarole. Seen 2026-12-25 on a copy of an
+arm64-made prefix: LIMBO shows its first frames on `GE-Proton11-12-macos-14` in a new `prefix-x86_64`, and the arm64 prefix's
+registry is unchanged. LIMBO was not run on the arm64 runner in a Rosetta-made prefix, which fumarole no longer does.
+
 ## Released
 
 `wine-arm64-df571d4-fex-829c048`, checked on the M2 on 2026-12-25. .NET 4.0 installed in 125 s on the build before it, which differs only in where the

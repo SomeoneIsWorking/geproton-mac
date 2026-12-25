@@ -34,9 +34,9 @@ its prefix, once --frames frames are saved, after --seconds, or when the program
 OUT: game.log (fumarole, Wine and program output) and frames/*.ppm; for --exe the end of game.log is
 printed too.
 
-A Steam run never uploads cloud saves. fumarole's stop ends every game in its shared prefix, so a Steam
+A Steam run never uploads cloud saves. fumarole's stop ends every game in the prefix, so a Steam
 run first waits while a Wine session is live there (a game the user started) and never stops it.
-FUMAROLE_DATA_DIR gives it a data folder, and so a prefix, of its own; a missing prefix is made first.
+FUMAROLE_DATA_DIR gives it a data folder, and so prefixes, of its own; fumarole makes and picks them.
 
 Exits 0 if at least one frame was saved.
 """
@@ -169,30 +169,19 @@ def prefix_session_live(prefix):
     return True
 
 
-def shared_prefix():
-    data = os.environ.get("FUMAROLE_DATA_DIR") or str(pathlib.Path.home() / "Library/Application Support/fumarole")
-    return pathlib.Path(data) / "prefix"
+def shared_prefixes():
+    """fumarole's shared prefixes: it picks the one for the runner's kind, and makes or updates it, when it launches."""
+    data = pathlib.Path(os.environ.get("FUMAROLE_DATA_DIR") or pathlib.Path.home() / "Library/Application Support/fumarole")
+    return [p for p in (data / name for name in ("prefix", "prefix-arm64", "prefix-x86_64")) if p.is_dir()]
 
 
-def wait_for_shared_prefix():
-    """Waits until no Wine session runs in fumarole's shared prefix, since its stop would end that game too."""
-    prefix = shared_prefix()
-    if not prefix.is_dir():
-        return
-    if prefix_session_live(prefix):
-        print(f"waiting: a Wine session is running in {prefix}", flush=True)
-        while prefix_session_live(prefix):
-            time.sleep(5)
-
-
-def ready_shared_prefix(wine):
-    """Creates the shared prefix, or updates it to this runner, without the Mono and Gecko offers, whose dialogs a hidden
-    run would wait on for ever."""
-    prefix = shared_prefix()
-    prefix.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, WINEPREFIX=str(prefix), WINEDLLOVERRIDES="mscoree,mshtml=", WINEDEBUG="-all", WINEMAC_BACKGROUND="1")
-    subprocess.run([wine, "wineboot", "-i"], env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    subprocess.run([str(pathlib.Path(wine).with_name("wineserver")), "-k"], env=env, check=False)
+def wait_for_shared_prefixes():
+    """Waits until no Wine session runs in fumarole's shared prefixes, since its stop would end that game too."""
+    for prefix in shared_prefixes():
+        if prefix_session_live(prefix):
+            print(f"waiting: a Wine session is running in {prefix}", flush=True)
+            while prefix_session_live(prefix):
+                time.sleep(5)
 
 
 def main():
@@ -222,8 +211,7 @@ def main():
         ap.error("--keys and --live need the embed socket, which --plain leaves out")
     width, height = (int(v) for v in a.size.split("x"))
     if a.appid:
-        wait_for_shared_prefix()
-        ready_shared_prefix(a.wine)
+        wait_for_shared_prefixes()
 
     if a.out:
         out = pathlib.Path(a.out).resolve()
