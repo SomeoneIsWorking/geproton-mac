@@ -34,6 +34,9 @@ packed by a script that refuses a tarball naming this user or a path under `/Use
     scripts/archive-runner.sh
     scripts/build-volume.sh remove   # after the release is uploaded
 
+GitHub Actions does the same without using this Mac: make a draft release, then
+`gh workflow run wine-rosetta.yml -f release=<draft>` builds the pinned Wine, attaches the tarball and runs the smoke test.
+
 Needs from Homebrew: `llvm` and `lld` (PE compiler and `llvm-dlltool`; no MinGW), `bison`,
 `flex`, `autoconf`.
 
