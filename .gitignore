@@ -7,3 +7,4 @@ fna/launch/obj/
 fna/launch/bin/
 scratch/
 /toolchains/
+__pycache__/

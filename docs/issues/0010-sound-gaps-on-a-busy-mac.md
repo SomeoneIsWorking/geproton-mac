@@ -1,0 +1,39 @@
+---
+id: 10
+title: "Sound has gaps while the Mac is busy"
+status: open
+symptom: a game's sound drops out for 5 to 180 ms when other programs keep the processor busy
+state_items: [S001, S010]
+tags: [wine, sound, runner]
+created: 2026-12-25
+updated: 2026-12-25
+---
+
+# Sound has gaps while the Mac is busy
+
+Found in LIMBO on `wine-arm64-c1c2164`, M2, 2026-12-25: 11 silent holes of 5 to 176 ms in four minutes of play, all in the last
+minute, while the Mac was busy. Each is a whole number of 256-frame buffers: the game's sound engine (Wwise) refills small
+buffers from a thread of its own, and that thread was late.
+
+`tests/sound_test.py --api stream --load 8` shows it without the game: four buffers of 256 frames, 23 ms, refilled as they
+come back, with eight programs computing alongside. `--priority` sets the refilling thread's Windows priority.
+
+Two causes:
+
+- **The runner:** every wakeup of a Windows thread passes through `wineserver`, whose only thread ran at ordinary priority. A
+  time-critical thread was as late as the server. `server/thread.c:init_threading` now gives it the highest fixed priority,
+  63 (Wine `d4793dfe` on arm64, `f6a405f9` on Rosetta).
+- **The test session:** macOS caps every thread of a background session at priority 20, below ordinary programs, so sound
+  threads had no priority at all there. `tests/uncapped.py` now runs `sound_test.py` and `desktop_run.py` as an interactive
+  launchd job. LIMBO's holes and the figures of issue 9 were taken with the cap.
+
+The server's priority against sound lost, 2026-12-25: time-critical refilling thread, 8 programs computing, 6 plays each taken
+in turn, the raise tried through an inserted library:
+
+| Server's thread | arm64 | Rosetta | a wakeup there and back, arm64 / Rosetta |
+|---|---|---|---|
+| ordinary (31) | 206 ms in 6 of 6 plays | 15 ms in 4 of 6 | 20.7 / 25.7 us |
+| highest fixed (63) | 10 ms in 2 of 6 | none | 20.8 / 25.5 us |
+| realtime (97) | 4 ms in 1 of 6 | none | 23.4 / 28.5 us |
+
+The realtime band helps no more and slows every request, so the server takes 63.

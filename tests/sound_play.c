@@ -1,7 +1,8 @@
 /* Play two seconds of a tone, 440 Hz left and 660 Hz right at a quarter of full scale, through one Windows sound API.
    tests/sound_test.py builds it, runs it with Wine's sound probe on and checks what reached the device.
    Build: <arch>-w64-mingw32-gcc -O2 sound_play.c -o sound_play.exe -lwinmm -ldsound -lole32 -lavrt -lm
-   Usage: sound_play.exe waveout|dsound|xaudio2|wasapi   Exits 0 once the tone has been played. */
+   Usage: sound_play.exe waveout|dsound|xaudio2|stream|wasapi [PRIORITY]   Exits 0 once the tone has been played.
+   PRIORITY is the SetThreadPriority value of stream's refilling thread (default 0). */
 #define COBJMACROS
 #define _WIN32_WINNT 0x0A00
 #include <initguid.h>
@@ -19,6 +20,7 @@
 #define RATE 44100
 #define FRAMES (2 * RATE)
 
+static int priority;
 static short tone[FRAMES][2];
 static WAVEFORMATEX format = {WAVE_FORMAT_PCM, 2, RATE, RATE * 4, 4, 16, 0};
 
@@ -86,20 +88,33 @@ static void play_dsound(void) {
   IDirectSound8_Release(sound);
 }
 
-static void play_xaudio2(void) {
+static IXAudio2 *audio;
+static IXAudio2MasteringVoice *master;
+static IXAudio2SourceVoice *voice;
+
+static void open_xaudio2(IXAudio2VoiceCallback *callback) {
   HRESULT(WINAPI * create)(IXAudio2 **, UINT32, XAUDIO2_PROCESSOR);
-  XAUDIO2_BUFFER buffer = {0};
-  XAUDIO2_VOICE_STATE state;
-  IXAudio2 *audio;
-  IXAudio2MasteringVoice *master;
-  IXAudio2SourceVoice *voice;
 
   check("CoInitializeEx", CoInitializeEx(NULL, COINIT_MULTITHREADED));
   create = (void *)GetProcAddress(LoadLibraryA("xaudio2_9.dll"), "XAudio2Create");
   check("loading xaudio2_9.dll", create ? S_OK : E_FAIL);
   check("XAudio2Create", create(&audio, 0, XAUDIO2_DEFAULT_PROCESSOR));
   check("CreateMasteringVoice", IXAudio2_CreateMasteringVoice(audio, &master, 2, RATE, 0, NULL, NULL, 0));
-  check("CreateSourceVoice", IXAudio2_CreateSourceVoice(audio, &voice, &format, 0, 2.0f, NULL, NULL, NULL));
+  check("CreateSourceVoice", IXAudio2_CreateSourceVoice(audio, &voice, &format, 0, 2.0f, callback, NULL, NULL));
+}
+
+static void close_xaudio2(void) {
+  Sleep(200);
+  IXAudio2SourceVoice_DestroyVoice(voice);
+  IXAudio2MasteringVoice_DestroyVoice(master);
+  IXAudio2_Release(audio);
+}
+
+static void play_xaudio2(void) {
+  XAUDIO2_BUFFER buffer = {0};
+  XAUDIO2_VOICE_STATE state;
+
+  open_xaudio2(NULL);
   buffer.Flags = XAUDIO2_END_OF_STREAM;
   buffer.AudioBytes = sizeof(tone);
   buffer.pAudioData = (const BYTE *)tone;
@@ -109,10 +124,72 @@ static void play_xaudio2(void) {
     Sleep(20);
     IXAudio2SourceVoice_GetState(voice, &state, 0);
   } while (state.BuffersQueued);
-  Sleep(200);
-  IXAudio2SourceVoice_DestroyVoice(voice);
-  IXAudio2MasteringVoice_DestroyVoice(master);
-  IXAudio2_Release(audio);
+  close_xaudio2();
+}
+
+static HANDLE part_done;
+
+static void WINAPI on_pass_start(IXAudio2VoiceCallback *iface, UINT32 needed) { (void)iface, (void)needed; }
+static void WINAPI on_event(IXAudio2VoiceCallback *iface) { (void)iface; }
+static void WINAPI on_buffer(IXAudio2VoiceCallback *iface, void *context) { (void)iface, (void)context; }
+static void WINAPI on_buffer_end(IXAudio2VoiceCallback *iface, void *context) {
+  (void)iface, (void)context;
+  SetEvent(part_done);
+}
+static void WINAPI on_error(IXAudio2VoiceCallback *iface, void *context, HRESULT hr) {
+  (void)iface, (void)context, (void)hr;
+}
+
+/* A thread that keeps four buffers of 256 frames queued, 23 ms, as LIMBO's sound engine (Wwise) does. */
+static DWORD WINAPI refill(void *arg) {
+  enum { COUNT = 4, PART = 256 };
+  XAUDIO2_BUFFER buffer = {0};
+  XAUDIO2_VOICE_STATE state;
+  LARGE_INTEGER hz, last, now;
+  int sent = 0, late = 0, worst = 0, ms;
+
+  (void)arg;
+  check("SetThreadPriority", SetThreadPriority(GetCurrentThread(), priority) ? S_OK : E_FAIL);
+  QueryPerformanceFrequency(&hz);
+  last.QuadPart = 0;
+  for (;;) {
+    IXAudio2SourceVoice_GetState(voice, &state, 0);
+    if (sent == FRAMES && !state.BuffersQueued)
+      break;
+    if (sent && sent < FRAMES && !state.BuffersQueued)
+      late++;
+    for (; state.BuffersQueued < COUNT && sent < FRAMES; state.BuffersQueued++) {
+      buffer.AudioBytes = min(PART, FRAMES - sent) * 4;
+      buffer.pAudioData = (const BYTE *)tone[sent];
+      sent += buffer.AudioBytes / 4;
+      buffer.Flags = sent == FRAMES ? XAUDIO2_END_OF_STREAM : 0;
+      check("SubmitSourceBuffer", IXAudio2SourceVoice_SubmitSourceBuffer(voice, &buffer, NULL));
+    }
+    if (sent <= COUNT * PART)
+      check("Start", IXAudio2SourceVoice_Start(voice, 0, XAUDIO2_COMMIT_NOW));
+    WaitForSingleObject(part_done, 1000);
+    QueryPerformanceCounter(&now);
+    ms = (int)((now.QuadPart - last.QuadPart) * 1000 / hz.QuadPart);
+    if (last.QuadPart) /* the first wait holds the start of the voice */
+      worst = max(worst, ms);
+    last = now;
+  }
+  printf("priority %d: ran dry %d times, longest wait %d ms\n", priority, late, worst);
+  return 0;
+}
+
+static void play_stream(void) {
+  static IXAudio2VoiceCallbackVtbl vtbl = {on_pass_start, on_event,  on_event, on_buffer,
+                                           on_buffer_end, on_buffer, on_error};
+  static IXAudio2VoiceCallback callback = {&vtbl};
+  HANDLE thread;
+
+  part_done = CreateEventA(NULL, FALSE, FALSE, NULL);
+  open_xaudio2(&callback);
+  Sleep(200); /* the engine fills the device's buffer at once when it starts */
+  thread = CreateThread(NULL, 0, refill, NULL, 0, NULL);
+  WaitForSingleObject(thread, INFINITE);
+  close_xaudio2();
 }
 
 /* Event-driven, in this program's own format, as a newer engine does it. */
@@ -165,16 +242,18 @@ int main(int argc, char **argv) {
   static const struct {
     const char *name;
     void (*play)(void);
-  } apis[] = {{"waveout", play_waveout}, {"dsound", play_dsound}, {"xaudio2", play_xaudio2}, {"wasapi", play_wasapi}};
+  } apis[] = {{"waveout", play_waveout}, {"dsound", play_dsound}, {"xaudio2", play_xaudio2},
+              {"stream", play_stream},   {"wasapi", play_wasapi}};
   DWORD start;
   int i;
 
+  priority = argc > 2 ? atoi(argv[2]) : 0;
   setvbuf(stdout, NULL, _IONBF, 0);
   for (i = 0; i < FRAMES; i++) {
     tone[i][0] = (short)lrint(8192 * sin(2 * M_PI * 440 * i / RATE));
     tone[i][1] = (short)lrint(8192 * sin(2 * M_PI * 660 * i / RATE));
   }
-  for (i = 0; i < 4; i++) {
+  for (i = 0; i < ARRAYSIZE(apis); i++) {
     if (argc < 2 || strcmp(argv[1], apis[i].name))
       continue;
     start = GetTickCount();
@@ -182,6 +261,6 @@ int main(int argc, char **argv) {
     printf("played through %s in %lu ms\n", apis[i].name, GetTickCount() - start);
     return 0;
   }
-  printf("usage: sound_play.exe waveout|dsound|xaudio2|wasapi\n");
+  printf("usage: sound_play.exe waveout|dsound|xaudio2|stream|wasapi [PRIORITY]\n");
   return 2;
 }

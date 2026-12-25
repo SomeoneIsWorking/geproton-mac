@@ -1,22 +1,27 @@
 #!/usr/bin/env -S python3 -I
 """Check that sound played by 32- and 64-bit Windows programs reaches the Mac's output device intact, in silence.
 
-  sound_test.py --runner DIR [--api NAME ...] [--repeat N] [--out DIR]
+  sound_test.py --runner DIR [--api NAME ...] [--repeat N] [--priority N] [--load N] [--out DIR]
 
 Builds tests/sound_play.c with mingw-w64 and runs it once for each way games play sound (waveOut, DirectSound,
-XAudio2, WASAPI). The runner's sound probe (WINECOREAUDIO_DUMP) writes what the device was handed to a WAV file in
+XAudio2, XAudio2 refilled 256 frames at a time by a thread of its own, WASAPI). The runner's sound probe (WINECOREAUDIO_DUMP) writes what the device was handed to a WAV file in
 OUT/<program> and has the device play silence; a runner without the probe is refused, since it would be heard.
 
 A run passes when the file holds one unbroken two-second tone, 440 Hz left and 660 Hz right, at a quarter of full
 scale: 10 ms at a time, the tone's level is within 3 %, what is left without it is under 1 % of it, and its phase never
 moves, as it would at a gap, a repeat or a wrong speed. Silent gaps are listed with their place and length. The prefix and HOME are the run's own, under OUT.
 
+--load keeps the Mac busy with that many processes that only compute, as other programs would, while the tones play.
+
 Exits 0 if every run passed.
 """
 import argparse, array, math, os, pathlib, shutil, struct, subprocess, sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import uncapped
+
 HERE = pathlib.Path(__file__).resolve().parent
-APIS = ("waveout", "dsound", "xaudio2", "wasapi")
+APIS = ("waveout", "dsound", "xaudio2", "stream", "wasapi")
 TONES = (("left", 440), ("right", 660))
 LEVEL, SECONDS = 0.25, 2.0
 
@@ -83,6 +88,8 @@ def main():
     ap.add_argument("--runner", required=True, type=pathlib.Path, help="the packaged runner to test")
     ap.add_argument("--api", choices=APIS, action="append", help="only this way of playing (repeatable; default all)")
     ap.add_argument("--repeat", type=int, default=1, help="play each this many times (default 1)")
+    ap.add_argument("--priority", type=int, default=0, help="SetThreadPriority value of stream's thread (default 0)")
+    ap.add_argument("--load", type=int, default=0, help="processes computing alongside (default 0)")
     ap.add_argument("--out", type=pathlib.Path, default=HERE.parent / "scratch/sound-test",
                     help="output folder, emptied first (default scratch/sound-test)")
     a = ap.parse_args()
@@ -96,8 +103,10 @@ def main():
                WINEDLLOVERRIDES="mscoree,mshtml=;winemenubuilder.exe=")
     wine, server = runner / "bin/wine", runner / "bin/wineserver"
     runs = failed = 0
+    load = []
     try:
         subprocess.run([wine, "wineboot", "-i"], env=env, check=True, capture_output=True, timeout=300)
+        load = [subprocess.Popen([sys.executable, "-I", "-c", "while True: pass"]) for _ in range(a.load)]
         for target, bits in (("i686", 32), ("x86_64", 64)):
             if bits == 32 and not (runner / "lib/wine/i386-windows").is_dir():
                 print("32-bit: skipped, the runner has no 32-bit side")
@@ -109,12 +118,12 @@ def main():
                 name = f"{api}{bits}" + (f"-{turn}" if a.repeat > 1 else "")
                 folder = out / name
                 folder.mkdir()
-                run = subprocess.run([wine, exe, api], env=dict(env, WINECOREAUDIO_DUMP=str(folder)), text=True,
+                run = subprocess.run([wine, exe, api, str(a.priority)], env=dict(env, WINECOREAUDIO_DUMP=str(folder)), text=True,
                                      capture_output=True, timeout=60)
                 (folder / "output.txt").write_text(run.stdout + run.stderr)
                 wavs = [w for w in sorted(folder.glob("*.wav")) if w.stat().st_size > 44]
                 wrong = [] if run.returncode == 0 else [f"exit {run.returncode}: {run.stdout.strip()}"]
-                lines = []
+                lines = [f"  {line}" for line in run.stdout.splitlines() if line.startswith("priority")]
                 if len(wavs) != 1:
                     wrong.append(f"{len(wavs)} streams with sound, expected 1")
                 for wav in wavs:
@@ -131,10 +140,12 @@ def main():
                 failed += bool(wrong)
                 print(f"{name}: {'WRONG: ' + '; '.join(wrong) if wrong else 'ok'}", *lines, sep="\n", flush=True)
     finally:
+        for p in load:
+            p.kill()
         subprocess.run([server, "-k"], env=env, capture_output=True)
     print(f"{runs - failed} of {runs} passed")
     return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(uncapped.run(main))

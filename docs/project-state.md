@@ -13,7 +13,7 @@ Current focus: S010 (plan 7, "The 4 GB window").
 | S007 | openSU can fetch runner releases | verified | public releases, newest `GE-Proton11-12-macos-13` | G003 |
 | S008 | DXMT built without Xcode on this Mac | verified | release `dxmt-3cec9c1`, 2026-12-24: 12 of 12 test programs on the M2, output identical to the last local build (plan 8) | G005 |
 | S009 | 64-bit programs on native arm64 | partial | x86-64 programs run on the M2 with Direct3D 8, 9 and 11 on Metal, 2026-12-24 (plan 7); Tacklebox's title at 120 fps for 1.2 times Rosetta's CPU time, the excess from memory order; input through openSU's socket works in the test program; sound as in S010; play untried | G004 |
-| S010 | 32-bit programs on native arm64 | partial | 2026-12-24 on the M2 without an entitlement: 16 of 16 DXMT programs, text, https and Vulkan, sound unbroken through four Windows interfaces (issue 9), keys through openSU's socket, VVVVVV's menu at 116 fps; Guacamelee! from Steam at its title screen and LIMBO in its opening scene; x87 arithmetic 54 times as fast as under Rosetta (plan 7). Play untried | G004 |
+| S010 | 32-bit programs on native arm64 | partial | 2026-12-24 on the M2 without an entitlement: 16 of 16 DXMT programs, text, https and Vulkan, sound unbroken through four Windows interfaces (issue 9), with gaps when the Mac is busy (issue 10), keys through openSU's socket, VVVVVV's menu at 116 fps; Guacamelee! from Steam at its title screen and LIMBO in its opening scene; x87 arithmetic 54 times as fast as under Rosetta (plan 7). Play untried | G004 |
 
 ## Comparison baseline
 

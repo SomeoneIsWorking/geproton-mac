@@ -14,7 +14,13 @@ ignores the mouse and never becomes key, and the app never takes the foreground.
 
 --keys plays the game through that socket, as openSU does, never through the desktop: a list of
 SECONDS:KEY[*HOLD], each sent that long after the start to the program that opened a window last and held for
-HOLD seconds (default 0.1), e.g. --keys "40:return 45:right*2 46:space".
+HOLD seconds (default 0.1), e.g. --keys "40:return 45:right*2 46:space", where the last two overlap.
+--live also takes such lists while the game runs: each line appended to OUT/keys is played from the moment it is
+written, so a game can be played by looking at its newest frame, e.g. echo "0:right*2 1:up*0.3" >> OUT/keys. A line
+"stop" ends the run.
+
+The runner's sound probe (WINECOREAUDIO_DUMP) writes what the game plays to OUT/sound/*.wav and keeps the Mac silent; a
+runner without it is named, since its games are heard.
 
 With --plain the program's windows sit on the plain desktop as they would outside openSU, with
 no virtual desktop and no embed socket, held behind the user's windows by WINEMAC_BACKGROUND=1: never
@@ -36,6 +42,9 @@ Exits 0 if at least one frame was saved.
 """
 import argparse, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import uncapped
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNNERS = pathlib.Path.home() / "Library/Application Support/openSU/wine/runners"
 
@@ -56,7 +65,8 @@ def wrap():
 
 
 KEYCODES = {"a": 0, "s": 1, "d": 2, "z": 6, "x": 7, "c": 8, "w": 13, "return": 36, "space": 49, "escape": 53,
-            "left": 123, "right": 124, "down": 125, "up": 126}  # macOS virtual key codes
+            "left": 123, "right": 124, "down": 125, "up": 126, "ctrl": 59, "shift": 56, "alt": 55}  # macOS virtual key codes, Command being Wine's Alt
+MODIFIERS = {"ctrl": 0x40001, "shift": 0x20002, "alt": 0x100008}  # NSEventModifierFlags of the left key held down
 
 
 def key_list(text):
@@ -80,6 +90,7 @@ class Embed:
     def __init__(self, srv, width, height):
         self.srv, self.width, self.height = srv, width, height
         self.game = None  # the connection that reported a window last
+        self.held = set()  # the modifier keys that are down
         threading.Thread(target=self.serve, daemon=True).start()
 
     @staticmethod
@@ -109,22 +120,41 @@ class Embed:
             threading.Thread(target=self.client, args=(conn,), daemon=True).start()
 
     def play(self, keys, start):
-        """Send KEYS at their times after START."""
-        for at, key, hold in keys:
+        """Press and release KEYS at their times after START; their holds may overlap."""
+        moves = sorted([(at, True, key) for at, key, _ in keys] + [(at + hold, False, key) for at, key, hold in keys])
+        for at, down, key in moves:
             time.sleep(max(0, start + at - time.time()))
+            what = f"keys: {key} {'down' if down else 'up'} at {at:g} s"
             if not (conn := self.game):
-                print(f"keys: {key} at {at:g} s not sent, no program has a window", flush=True)
+                print(f"{what} not sent, no program has a window", flush=True)
                 continue
-            press = {"keycode": KEYCODES[key], "chars": key if len(key) == 1 else "", "modifiers": 0, "repeat": False}
+            if key in MODIFIERS:
+                (self.held.add if down else self.held.discard)(key)
             try:
-                self.send(conn, {"focus": True})
-                self.send(conn, {"key": {"down": True, **press}})
-                time.sleep(hold)
-                self.send(conn, {"key": {"down": False, **press}})
+                if down:
+                    self.send(conn, {"focus": True})
+                self.send(conn, {"key": {"down": down, "keycode": KEYCODES[key], "chars": key if len(key) == 1 else "",
+                                         "modifiers": sum(MODIFIERS[k] for k in self.held), "repeat": False}})
             except OSError as e:
-                print(f"keys: {key} at {at:g} s not sent: {e}", flush=True)
+                print(f"{what} not sent: {e}", flush=True)
                 continue
-            print(f"keys: {key} sent at {at:g} s", flush=True)
+            print(what, flush=True)
+
+    def follow(self, path, stop):
+        """Play each line appended to PATH from the moment it is written; the line "stop" sets STOP."""
+        with open(path) as lines:
+            while not stop.is_set():
+                if not (line := lines.readline().strip()):
+                    time.sleep(0.02)
+                elif line == "stop":
+                    stop.set()
+                else:
+                    try:
+                        keys = key_list(line)
+                    except argparse.ArgumentTypeError as e:
+                        print(f"keys: {e}", flush=True)
+                        continue
+                    threading.Thread(target=self.play, args=(keys, time.time()), daemon=True).start()
 
 
 def prefix_session_live(prefix):
@@ -183,12 +213,13 @@ def main():
     ap.add_argument("--frames", type=int, default=4, help="stop once this many frames are saved (default 4)")
     ap.add_argument("--every", type=int, default=60, help="save every Nth shown frame (default 60)")
     ap.add_argument("--keys", type=key_list, default=[], help="keys to play, SECONDS:KEY[*HOLD] ... (see above)")
+    ap.add_argument("--live", action="store_true", help="also play the lines written to OUT/keys (see above)")
     ap.add_argument("--out", help="output folder (default: a new folder under scratch/desktop-run/)")
     a = ap.parse_args()
     if bool(a.appid) == bool(a.exe):
         ap.error("give either APPID or --exe")
-    if a.keys and a.plain:
-        ap.error("--keys needs the embed socket, which --plain leaves out")
+    if (a.keys or a.live) and a.plain:
+        ap.error("--keys and --live need the embed socket, which --plain leaves out")
     width, height = (int(v) for v in a.size.split("x"))
     if a.appid:
         wait_for_shared_prefix()
@@ -204,8 +235,15 @@ def main():
         out = pathlib.Path(tempfile.mkdtemp(prefix=f"{name}-", dir=base))
     frames = out / "frames"
     frames.mkdir(exist_ok=True)
+    if a.live:
+        (out / "keys").write_text("")  # before anything starts, so no line written during the start is lost
+    sound = out / "sound"
+    sound.mkdir(exist_ok=True)
+    drivers = list(pathlib.Path(a.wine).resolve().parent.parent.glob("lib/wine/*-unix/winecoreaudio.so"))
+    if not drivers or not all(b"WINECOREAUDIO_DUMP" in d.read_bytes() for d in drivers):
+        print("this runner has no sound probe, so its programs are heard", flush=True)
 
-    env = dict(os.environ, DESKTOP_RUN_WINE=a.wine, WINEMAC_FRAME_DUMP=str(frames),
+    env = dict(os.environ, DESKTOP_RUN_WINE=a.wine, WINECOREAUDIO_DUMP=str(sound), WINEMAC_FRAME_DUMP=str(frames),
                WINEMAC_FRAME_DUMP_EVERY=str(a.every), DXMT_FRAME_DUMP=str(frames), DXMT_FRAME_DUMP_EVERY=str(a.every))
     srv = sock_dir = None
     if a.plain:
@@ -249,16 +287,23 @@ def main():
     start = time.time()
     if a.keys:
         threading.Thread(target=embed.play, args=(a.keys, start), daemon=True).start()
+    stop = threading.Event()
+    if a.live:
+        threading.Thread(target=embed.follow, args=(out / "keys", stop), daemon=True).start()
     reason = f"{what} exited"
     while game.poll() is None:
         saved = len(list(frames.glob("*.ppm")))
         if saved >= a.frames:
             reason = f"{saved} frames saved"
             break
+        if stop.is_set():
+            reason = "told to stop"
+            break
         if time.time() - start > a.seconds:
             reason = f"{a.seconds:.0f} s passed"
             break
         time.sleep(1)
+    stop.set()
     if game.poll() is None:
         if a.exe:
             wineserver = pathlib.Path(a.wine).with_name("wineserver")
@@ -283,4 +328,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(uncapped.run(main))
