@@ -252,6 +252,12 @@ frames 50 to 666 in 5.15 s (about 120 fps).
 
 ## Releases
 
+- `GE-Proton11-12-macos-14`: the sound device takes 10 ms at a time and `wineserver` runs at a high priority
+  (`docs/issues/0010-sound-gaps-on-a-busy-mac.md`): Wine `7b66d974`; DXMT as in -12, FNA as in -4. Built whole on GitHub
+  Actions at geproton-mac `58ac527`, with the same file list as -13. No file names a home folder. Measured 2026-12-25 from
+  the unpacked tarball: `tests/sound_test.py` 30 of 30, and 20 of 20 with 8 programs computing alongside,
+  `tests/dxmt_tests.py` 16 of 16, `tests/arm64/smoke.sh` passes. Recording is untested.
+  sha256 `8bb412bf6814d96c443d974004ed88061e7c68e0fcef5be7d697d3581559f058`.
 - `GE-Proton11-12-macos-13`: the sound device paces programs in place of a timer, sound threads get priority, and a sound
   probe (`docs/issues/0009-xaudio2-gaps.md`): `winecoreaudio.so`, `avrt.dll` and the XAudio2 and XACT DLLs from Wine
   `0648745d`; the rest is -12's own files. No file names a home folder (1913 checked). Measured 2026-12-25 from the

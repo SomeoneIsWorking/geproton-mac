@@ -1,7 +1,7 @@
 ---
 id: 8
 title: "LIMBO stops at a shader error, then crashes for want of a GPU query"
-status: closed
+status: resolved
 symptom: a "Pixel shader error E5000" box at start; past it, a black frame and a crash
 state_items: [S003, S010]
 tags: [wine, dxmt, runner]

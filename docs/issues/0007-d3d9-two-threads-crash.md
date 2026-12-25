@@ -1,7 +1,7 @@
 ---
 id: 7
 title: "Direct3D 9 games that load on a second thread crash"
-status: closed
+status: resolved
 symptom: the game quits by itself soon after its first frame, not every time
 state_items: [S003, S010]
 tags: [dxmt, runner]

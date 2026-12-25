@@ -1,7 +1,7 @@
 ---
 id: 6
 title: "VVVVVV crashes at start on the Rosetta runner"
-status: closed
+status: resolved
 symptom: null read in the game right after its textures load
 state_items: [S001, S003]
 tags: [runner]

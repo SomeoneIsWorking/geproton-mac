@@ -1,7 +1,7 @@
 ---
 id: 9
 title: "Sound through XAudio2 has gaps"
-status: closed
+status: resolved
 symptom: crackle or short dropouts in games that play sound through XAudio2, or stream it themselves in small buffers
 state_items: [S001, S010]
 tags: [wine, sound, runner]

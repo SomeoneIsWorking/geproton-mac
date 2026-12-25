@@ -1,7 +1,7 @@
 ---
 id: 10
 title: "Sound has gaps while the Mac is busy"
-status: open
+status: resolved
 symptom: a game's sound drops out for 5 to 180 ms when other programs keep the processor busy
 state_items: [S001, S010]
 tags: [wine, sound, runner]
@@ -53,4 +53,5 @@ waits longer than 12 ms.
 
 LIMBO on that build, 2026-12-25: 134 s of play, no gap after the sound's fade-in.
 
-Released for arm64 in `wine-arm64-53d7a28`. The Rosetta release is being built.
+Released for arm64 in `wine-arm64-53d7a28`. Released for Rosetta in `GE-Proton11-12-macos-14`:
+30 of 30 plays right on a quiet Mac, 20 of 20 with 8 programs computing.

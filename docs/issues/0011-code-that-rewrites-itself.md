@@ -1,7 +1,7 @@
 ---
 id: 11
 title: "Programs that rewrite their own code run the old code on arm64"
-status: closed
+status: resolved
 symptom: on the arm64 runner a program that changes its own instructions, as copy protection and script engines do, goes on running the old ones
 state_items: [S009, S010]
 tags: [wine, fex, runner]
