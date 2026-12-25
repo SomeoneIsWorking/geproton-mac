@@ -13,7 +13,7 @@ set -eu
 case "${1:-}" in -h|--help|"") sed -n 2,10p "$0" | sed 's/^# \{0,1\}//'; exit 0;; esac
 . "$(dirname "$0")/env.sh"
 D=$1; F=$BUILD_ROOT/dist/fna; S=$BUILD_ROOT/src/fna-libs
-[ -f "$F/FNA.dll" ] && [ -f "$F/fna-launch.exe" ] || "$ROOT/scripts/build-fna.sh" > /dev/null
+[ -f "$F/FNA.dll" ] && [ -f "$F/fna-launch.exe" ] || "$ROOT/scripts/build-fna.sh" >&2
 rm -rf "$D/fna"; mkdir -p "$D/fna"
 cp "$F"/*.dll "$F"/fna-launch.exe* "$F/SOURCE" "$D/fna/"
 

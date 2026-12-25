@@ -1,6 +1,6 @@
 #!/bin/bash
 # Make a prefix with a runner and run x86 programs in it, in a HOME of its own: tests/cpu_cost.c in 64 and 32 bits,
-# tests/child_process.c starting each other, tests/shader_names.c, and tests/fixed_base.c at 0x140000000 and 0x100000000.
+# tests/child_process.c starting each other, tests/shader_names.c, tests/sse_scalar.c, and tests/fixed_base.c at 0x140000000 and 0x100000000.
 # Works for the arm64 Wine and for a packaged Rosetta runner, so their lines can be compared.
 # Usage: tests/arm64/smoke.sh <runner-dir> <work-dir>   (work-dir is made and kept, prefix included)
 set -euo pipefail
@@ -9,9 +9,9 @@ T=$(cd "$(dirname "$0")/.." && pwd)
 WINE=$1/bin/wine
 OUT=$2
 mkdir -p "$OUT/home"
-for name in cpu_cost child_process shader_names; do
+for name in cpu_cost child_process shader_names sse_scalar; do
   x86_64-w64-mingw32-gcc -O2 -o "$OUT/${name}64.exe" "$T/$name.c"
-  i686-w64-mingw32-gcc -O2 -o "$OUT/${name}32.exe" "$T/$name.c"
+  i686-w64-mingw32-gcc -O2 -msse2 -mfpmath=sse -o "$OUT/${name}32.exe" "$T/$name.c"
 done
 for base in 0x140000000 0x100000000; do
   x86_64-w64-mingw32-gcc -O2 -o "$OUT/fixed_$base.exe" "$T/fixed_base.c" \
@@ -35,6 +35,8 @@ run "$OUT/child_process64.exe" "$OUT/child_process32.exe"
 run "$OUT/child_process32.exe" "$OUT/child_process64.exe"
 run "$OUT/shader_names64.exe"
 run "$OUT/shader_names32.exe"
+run "$OUT/sse_scalar64.exe"
+run "$OUT/sse_scalar32.exe"
 run "$OUT/fixed_0x140000000.exe"
 run "$OUT/fixed_0x100000000.exe"
 "$1/bin/wineserver" -k || true

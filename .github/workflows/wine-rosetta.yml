@@ -37,7 +37,10 @@ jobs:
       - name: Tools
         run: |
           arch -x86_64 /usr/bin/true || sudo softwareupdate --install-rosetta --agree-to-license
-          brew install llvm lld autoconf bison flex ccache cmake mingw-w64 mono nasm ninja
+          brew install llvm lld autoconf bison flex ccache cmake mingw-w64 nasm ninja
+          # Homebrew's own mono has no msbuild, which FNA.NetStub needs
+          brew install --cask mono-mdk
+          echo /Library/Frameworks/Mono.framework/Commands >> "$GITHUB_PATH"
 
       - name: Restore compiler cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -67,6 +70,9 @@ jobs:
           path: |
             /private/tmp/geproton/build/deps
             /private/tmp/geproton/build/deps-src
+
+      - name: FNA
+        run: scripts/build-fna.sh
 
       - name: Wine
         run: scripts/prep-wine.sh && scripts/build-wine.sh
