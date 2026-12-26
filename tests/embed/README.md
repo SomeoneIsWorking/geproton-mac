@@ -11,3 +11,5 @@ and recorded in the top README; their tools were removed on 2026-12-09.
   showing its cursor between clicks; each click is printed beside the expected place), e.g.
   `WINEPREFIX=scratch/embed/prefix uv run --frozen python tests/embed/client.py --cursor --seconds 60
   -- <runner>/bin/wine embed_input64.exe 50`.
+- `session_screen.py`: starts the prefix's session without the socket, as openSU does ahead of a game, then checks through
+  `client.py` that `screen_size.c` gets openSU's screen (issue 18).
