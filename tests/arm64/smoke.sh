@@ -1,7 +1,7 @@
 #!/bin/bash
 # Make a prefix with a runner and run x86 programs in it, in a HOME of its own: tests/cpu_cost.c in 64 and 32 bits,
 # tests/child_process.c starting each other, tests/shader_names.c, tests/sse_scalar.c, tests/odd_code.c,
-# tests/syscall_write.c, tests/shared_data.c, tests/crash.c, tests/media_decode.c on tests/media/, and tests/fixed_base.c at 0x140000000 and 0x100000000.
+# tests/syscall_write.c, tests/window_frame.c, tests/shared_data.c, tests/crash.c, tests/media_decode.c on tests/media/, and tests/fixed_base.c at 0x140000000 and 0x100000000.
 # Works for the arm64 Wine and for a packaged Rosetta runner, so their lines can be compared.
 # Usage: tests/arm64/smoke.sh <runner-dir> <work-dir>   (work-dir is made and kept, prefix included)
 set -euo pipefail
@@ -10,9 +10,9 @@ T=$(cd "$(dirname "$0")/.." && pwd)
 WINE=$1/bin/wine
 OUT=$2
 mkdir -p "$OUT/home"
-for name in cpu_cost child_process shader_names sse_scalar odd_code syscall_write shared_data crash; do
-  x86_64-w64-mingw32-gcc -O2 -o "$OUT/${name}64.exe" "$T/$name.c"
-  i686-w64-mingw32-gcc -O2 -msse2 -mfpmath=sse -o "$OUT/${name}32.exe" "$T/$name.c"
+for name in cpu_cost child_process shader_names sse_scalar odd_code syscall_write window_frame shared_data crash; do
+  x86_64-w64-mingw32-gcc -O2 -o "$OUT/${name}64.exe" "$T/$name.c" -lgdi32
+  i686-w64-mingw32-gcc -O2 -msse2 -mfpmath=sse -o "$OUT/${name}32.exe" "$T/$name.c" -lgdi32
 done
 MF="-lmfreadwrite -lmfplat -lmfuuid -lole32"
 x86_64-w64-mingw32-gcc -O2 -o "$OUT/media_decode64.exe" "$T/media_decode.c" $MF
@@ -65,6 +65,9 @@ run "$OUT/odd_code32.exe" -known $KNOWN
 # docs/issues/0016-old-code-after-a-system-call-wrote-beside-it.md
 run "$OUT/syscall_write64.exe"
 run "$OUT/syscall_write32.exe"
+# docs/issues/0017-32-bit-boxes-cut-off.md
+run "$OUT/window_frame64.exe"
+run "$OUT/window_frame32.exe"
 run "$OUT/fixed_0x140000000.exe"
 run "$OUT/fixed_0x100000000.exe"
 for media in pattern.wmv pattern.mp4; do
