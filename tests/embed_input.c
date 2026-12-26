@@ -2,7 +2,7 @@
    sees (at start and on WM_DISPLAYCHANGE), focus, keys, characters, clicks, the wheel, and
    GetCursorPos at each click. Draws a colour that cycles, so a hosted picture can be checked.
    The keys H, C, U, W and S hide the cursor, clip it to the client area, release the clip, warp it
-   to client (100,100) and show it again, for client.py --cursor.
+   to client (100,100) and show it again, and M prints the last move received, for client.py --cursor.
    Run: uv run --frozen python tests/embed/client.py --cursor -- <runner>/bin/wine embed_input64.exe [seconds] */
 #include <windows.h>
 #include <stdio.h>
@@ -16,6 +16,8 @@ static void say(const char *fmt, ...)
     va_end(args);
     fflush(stdout);
 }
+
+static LPARAM last_move;
 
 static void cursor_key(HWND hwnd, int vk)
 {
@@ -32,6 +34,7 @@ static void cursor_key(HWND hwnd, int vk)
         ClipCursor(&rc);
         say("cursor clipped to %ld,%ld-%ld,%ld\n", rc.left, rc.top, rc.right, rc.bottom);
         break;
+    case 'M': say("last move at %d,%d\n", (short)LOWORD(last_move), (short)HIWORD(last_move)); break;
     case 'U': ClipCursor(NULL); say("cursor released\n"); break;
     case 'W':
         ClientToScreen(hwnd, &pt);
@@ -59,6 +62,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             (short)LOWORD(lp), (short)HIWORD(lp), pt.x, pt.y, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
         break;
     case WM_LBUTTONUP: say("lbuttonup\n"); break;
+    case WM_MOUSEMOVE: last_move = lp; break;
     case WM_MOUSEWHEEL: say("wheel %d\n", (short)HIWORD(wp)); break;
     case WM_DESTROY: PostQuitMessage(0); break;
     }

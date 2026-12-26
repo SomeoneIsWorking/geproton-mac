@@ -108,6 +108,11 @@ def do_cursor(c, window):
     key(c, 1, "s")                        # cursor shown: capture ends
     move(30, 40, 7, 7)
     click(30, 40, (30, 40))
+    move(200, 90, 0, 0)                   # moves with no click after them reach the game on their own
+    move(220, 110, 0, 0)
+    time.sleep(0.5)
+    print("expect last move at 220,110", flush=True)
+    key(c, 46, "m")                       # the game prints the last move it was sent
 
 
 try:
