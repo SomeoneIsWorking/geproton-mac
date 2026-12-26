@@ -49,7 +49,7 @@ Wine gives a Mac page every access any of its four Windows pages has, so the pro
 | `WriteProcessMemory` on itself (`own_process_write`) and from outside (`from_outside`) | right | old code |
 | `icebp` | right | wrong exception |
 
-A system call that writes into a trapped page, such as reading a file over code, goes through without the trap noticing.
+A system call that writes into a trapped page went unnoticed until issue 16.
 
 Released in `wine-arm64-1a76d2f-fex-abc1333`. As downloaded, M2, 2026-12-25: `from_outside` and `from_outside_paused` 60 of 60 in
 both widths, all of `odd_code.c` 10 of 10, `smoke.sh` passes with `cpu_cost.c` unchanged (float 0.62 s), `sound_test.py` 20 of 20,
