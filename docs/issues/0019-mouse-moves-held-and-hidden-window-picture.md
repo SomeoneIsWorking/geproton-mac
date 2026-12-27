@@ -1,12 +1,12 @@
 ---
 id: 19
 title: "In openSU's window a game misses mouse moves, and its picture freezes while it plays on"
-status: investigating
+status: resolved
 symptom: the frog in Zuma's Revenge doesn't turn after the mouse, and the picture freezes at intervals
 state_items: [S010]
 tags: [wine, runner, embed]
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # In openSU's window a game misses mouse moves, and its picture freezes while it plays on
@@ -30,4 +30,4 @@ windows with anything beside the Metal view still go through the hidden window.
 That the hidden window caused the freezes is likely, not proven: the old path gives no count of frames on the display to
 catch one with, and a sample taken during a freeze showed the game still drawing.
 
-Still to show: Zuma played in openSU without a freeze, and the hosted release.
+In release `wine-arm64-1f91ea0-fex-829c048`. The player reports no freezes in openSU with both fixes (2026-12-26). `client.py --cursor` passed on the hosted build of the same Wine commit.

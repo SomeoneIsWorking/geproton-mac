@@ -1,12 +1,12 @@
 ---
 id: 16
 title: "Zuma's Revenge can't find bass.dll on arm64"
-status: investigating
+status: resolved
 symptom: a small box "Can't find bass.dll." over a black screen, with the file in the game's folder; LoadLibrary fails with error 998
 state_items: [S010]
 tags: [wine, fex, runner]
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Zuma's Revenge can't find bass.dll on arm64
@@ -28,4 +28,4 @@ drops the page's translations before it runs more code there.
 loads, `odd_code.c` is unchanged, `cpu_cost.c` passes, and Zuma's Revenge draws 660 frames with
 `tests/desktop_run.py 3620`.
 
-Still to show: the same with the hosted release.
+In release `wine-arm64-1f91ea0-fex-829c048`: `odd_code.c` is unchanged, `syscall_write.c` passes in 32 and 64 bits, and Zuma's Revenge plays a level and goes into the next.

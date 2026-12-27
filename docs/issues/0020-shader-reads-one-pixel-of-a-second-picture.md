@@ -1,12 +1,12 @@
 ---
 id: 20
 title: "A game's shader reads one pixel of its second picture where it should read all of it"
-status: investigating
+status: resolved
 symptom: Zuma's Revenge fills the display with plain blue around a frog-shaped hole when a new level opens
 state_items: [S003]
 tags: [dxmt, d3d9]
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # A game's shader reads one pixel of its second picture where it should read all of it
@@ -21,4 +21,4 @@ Fixed in the DXMT fork, `ca7df2d`: with a pixel shader every coordinate the vert
 `tests/d3d9/d3d9_shaders.c` read black before and passes after, and a hidden run of the game shows the hole opening over the score screen.
 `DXMT_CALL_LOG` now lists each draw's textures, coordinates, shaders and constants, which is how it was found.
 
-Still to show: the hosted release.
+In release `wine-arm64-1f91ea0-fex-829c048`: the shader test passes, and a hidden run of the game shows the hole opening over the score screen.

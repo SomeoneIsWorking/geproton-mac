@@ -1,12 +1,12 @@
 ---
 id: 18
 title: "A game in openSU's window gets the Mac's display when the session was started before it"
-status: investigating
+status: resolved
 symptom: the picture is squished, the cursor is off and can't reach the right side, find_monitor_from_path in the log
 state_items: [S010]
 tags: [wine, runner, embed]
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # A game in openSU's window gets the Mac's display when the session was started before it
@@ -26,4 +26,4 @@ Fixed in the Wine fork, `95dbd3b` and `51b42ee`. `tests/embed/session_screen.py`
 bits. On a local build Zuma's window and picture are both 1280x769, the size of openSU's window, and clicks land where they are
 aimed.
 
-Still to show: the same with the hosted release.
+In release `wine-arm64-1f91ea0-fex-829c048`. `session_screen.py` passed on the hosted build of the same Wine commit, and the player's games in openSU have the right shape and cursor.

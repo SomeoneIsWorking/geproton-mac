@@ -25,4 +25,4 @@ Two causes:
   arm64 one didn't. Wine fork `6257abe` turns it off: a crashing program (`tests/crash.c`) waited past 40 s, and ends in
   1 s with the setting.
 
-Still to show: Dust itself through openSU, first start after openSU opens, with the release that has both.
+Still to show: Dust itself through openSU, first start after openSU opens, with `wine-arm64-1f91ea0-fex-829c048`, which has both.

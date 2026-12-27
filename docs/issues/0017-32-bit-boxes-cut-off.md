@@ -1,12 +1,12 @@
 ---
 id: 17
 title: "Message boxes of 32-bit programs are cut off on arm64"
-status: investigating
+status: resolved
 symptom: a 32-bit program's message box is too small, its text wraps out of sight and the button is cut off at the lower edge
 state_items: [S010]
 tags: [wine, runner]
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Message boxes of 32-bit programs are cut off on arm64
@@ -26,4 +26,4 @@ as they were:
 Fixed in the Wine fork, `f3389c0` (`wow64win/user.c`). `tests/window_frame.c` fails in 32 bits before and passes after. On a local
 build the box is as in 64 bits: text 100 of 100 pixels, button inside.
 
-Still to show: the same with the hosted release.
+In release `wine-arm64-1f91ea0-fex-829c048`: `tests/window_frame.c` passes in 32 and 64 bits.
