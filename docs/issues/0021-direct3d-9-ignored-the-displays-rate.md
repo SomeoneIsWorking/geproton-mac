@@ -1,7 +1,7 @@
 ---
 id: 21
 title: "Direct3D 9 games drew past the display's rate, so motion was uneven"
-status: investigating
+status: resolved
 symptom: the mouse in Zuma's Revenge isn't quite smooth on a 60 Hz display
 state_items: [S010]
 tags: [dxmt, runner, d3d9]
@@ -30,3 +30,5 @@ Zuma updates its world 100 times a second, so a frame on a 60 Hz display holds o
 steady speed, 9 of 599 frames held none. The game's own `WaitForVSync` value changes nothing. Its pointer moves in the
 same steps while the game draws it; with the registry value `CustomCursors=0` the game leaves the pointer to Windows.
 Moves themselves arrive one by one and on time (a test window got each of 2419 moves, 3.6 ms apart as sent).
+
+In release `wine-arm64-1f91ea0-fex-829c048-dxmt-69135d6`, whose hosted build passes `d3d9_pacing.c` (32 and 64-bit) and shows Zuma at 60 frames a second.
