@@ -1,6 +1,6 @@
 """Stand-in for openSU's side of the embedding socket (openSU docs/plans/mac-wine-embed.md).
 
-  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor | --click X,Y]
+  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor | --click X,Y | --live]
       [--inputs-at S] -- <command...>
 
 Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set and prints every message
@@ -14,7 +14,9 @@ focus, as openSU does. It hosts nothing and captures nothing; the picture is che
             "relative" (game-window points), with tests/embed_input.c's keys switching the game's
             cursor state between checkpoints. Each checkpoint is a left click; the program prints
             where it landed, and this prints the expected place ("expect click at X,Y");
-  --click   a move to X,Y and a left click there, such as on a message box's OK.
+  --click   a move to X,Y and a left click there, such as on a message box's OK;
+  --live    lines on standard input as they come: "key CODE [SECONDS]" (a macOS key code, 36 is Return)
+            holds that key, "click X,Y" clicks there, "end" ends the command.
 The command's own output is printed at the end. Exits 0 when the command ran.
 """
 import argparse, json, os, select, socket, subprocess, sys, tempfile, time
@@ -26,6 +28,7 @@ mode = ap.add_mutually_exclusive_group()
 mode.add_argument("--inputs", action="store_true", help="send focus, keys, clicks, the wheel and a screen change")
 mode.add_argument("--click", metavar="X,Y", help="one left click there in the first window, as openSU sends it")
 mode.add_argument("--cursor", action="store_true", help="check that each move is applied once (see above)")
+mode.add_argument("--live", action="store_true", help="send the keys and clicks read from standard input (see above)")
 ap.add_argument("--inputs-at", type=float, default=3, help="seconds after the first window reports a context")
 ap.add_argument("cmd", nargs=argparse.REMAINDER, help="the command to run, after --")
 a = ap.parse_args()
@@ -58,6 +61,25 @@ def key(c, code, ch):
     send(c, {"key": {"down": True, "keycode": code, "chars": ch, "modifiers": 0, "repeat": False}})
     send(c, {"key": {"down": False, "keycode": code, "chars": ch, "modifiers": 0, "repeat": False}})
     time.sleep(0.5)
+
+
+def click(c, window, at):
+    x, y = map(float, at.split(","))
+    for buttons in (0, 1, 0):
+        send(c, {"mouse": {"window": window, "x": x, "y": y, "buttons": buttons}})
+        time.sleep(0.05)
+
+
+def do_live(c, window, line):
+    what, *rest = line.split()
+    if what == "key":
+        chars = {36: "\r", 53: "\x1b", 49: " "}.get(int(rest[0]), "")
+        for down in (True, False):
+            send(c, {"key": {"down": down, "keycode": int(rest[0]), "chars": chars, "modifiers": 0, "repeat": False}})
+            time.sleep(float(rest[1]) if down and len(rest) > 1 else 0.15)
+    elif what == "click":
+        click(c, window, rest[0])
+    return what != "end"
 
 
 def do_inputs(c, window):
@@ -119,7 +141,12 @@ def do_cursor(c, window):
 
 try:
     while time.time() - start < a.seconds and game.poll() is None:
-        r, _, _ = select.select([srv] + conns, [], [], 0.2)
+        r, _, _ = select.select([srv] + conns + ([sys.stdin] if a.live and target else []), [], [], 0.2)
+        if sys.stdin in r:
+            r.remove(sys.stdin)
+            line = sys.stdin.readline()
+            if not line or line.strip() and not do_live(*target, line):
+                break
         for s in r:
             if s is srv:
                 c, _ = srv.accept()
@@ -148,10 +175,7 @@ try:
             elif a.cursor:
                 do_cursor(*target)
             elif a.click:
-                x, y = map(float, a.click.split(","))
-                for buttons in (0, 1, 0):
-                    send(target[0], {"mouse": {"window": target[1], "x": x, "y": y, "buttons": buttons}})
-                    time.sleep(0.05)
+                click(*target, a.click)
 finally:
     time.sleep(1)
     if game.poll() is None:
