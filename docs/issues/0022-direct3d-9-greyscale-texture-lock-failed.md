@@ -1,7 +1,7 @@
 ---
 id: 22
 title: "Locking a greyscale Direct3D 9 texture failed, so Resident Evil 5 crashed after its logos"
-status: open
+status: resolved
 symptom: Resident Evil 5 shows the Capcom and Dolby logos, then stops with a page fault at address 0
 state_items: [S003, S010]
 tags: [dxmt, d3d9]
@@ -20,3 +20,6 @@ pointer it was given. The log says `d3d9: reading back a 50 image isn't handled`
 The DXMT fork (`24d305d`) turns the texels back on the way out (`D3D9ConvertRowsBack`). P8 stays refused, as its palette may have changed.
 
 `tests/d3d9/d3d9_textures.c` in the fork locks and reads such textures back; it fails on `69135d6`.
+
+Released in `wine-arm64-1f91ea0-fex-829c048-dxmt-114b699` on 2026-12-29. On that release the game reaches its title screen when a hidden
+openSU starts it; the campaign hasn't been played.
