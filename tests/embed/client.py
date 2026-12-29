@@ -156,6 +156,8 @@ try:
             data = s.recv(65536)
             if not data:
                 conns.remove(s)
+                if target and target[0] is s:
+                    target = inputs_at = None
                 continue
             bufs[s] += data
             while b"\n" in bufs[s]:
@@ -168,6 +170,8 @@ try:
                 elif msg.get("context") and target is None:
                     target = (s, msg["window"])
                     inputs_at = time.time() + a.inputs_at
+                elif msg.get("gone") and target == (s, msg["window"]):
+                    target = inputs_at = None  # such as Wine's box while it updates a prefix
         if inputs_at and time.time() >= inputs_at:
             inputs_at = None
             if a.inputs:

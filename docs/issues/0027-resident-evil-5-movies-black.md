@@ -22,3 +22,5 @@ it ran dry, so sound and pictures came apart.
 Wine fork `f8bd443c`: `unix_demuxer.c` adds the start codes itself when the filter is missing, and `reader_GetNextSample` gives the earliest
 sample over all streams. `tests/wmv_frames.c` on the game's movie: 0 pictures before, 406 after (FFmpeg alone counts 409), sound and pictures
 in time order. A hidden run of the game shows the movie's pictures.
+
+Released in `wine-arm64-f8bd443-fex-829c048-dxmt-114b699` on 2026-12-29; the test program and the hidden game run pass on the hosted build.
