@@ -3,7 +3,7 @@ id: 9
 title: "OpenGL on Metal of the runner's own"
 status: in-progress
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # OpenGL on Metal of the runner's own
@@ -70,8 +70,13 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
   The failures are mostly 64-bit atomics, bindless and sparse textures, geometry shaders and many samplers in one shader. Causes not looked into.
 - Slay the Spire, hidden, on runner f8bd443: reaches the main menu, whose picture is right, at about 58 frames a second on the 60 Hz display.
   The game's OpenGL calls take 1 ms of a frame at the median; the slowest hundredth of frames takes over 39 ms, cause unknown. No fight was played.
-- Not measured: the same on macOS's OpenGL. That run was stopped, because the test was playing sound aloud at night: the folder the sound goes
-  to was missing. `tests/embed/client.py` now refuses such a run.
-- Not settled: whether openSU shows the picture. The driver exports `macdrv_functions`, which WineMetalGL uses, and reported a new layer
-  context once the game drew. To be seen in a hidden openSU.
+- Against macOS's OpenGL (2026-12-30, the main menu, one silent run each, 20 s): both 60 frames a second and the same picture. The game used
+  5.9 s of processor time on WineMetalGL and 6.5 s on macOS's OpenGL, and 0.9 GB of memory against 1.3 GB. The later run on WineMetalGL had
+  31 of 2464 frames over 25 ms; macOS's side has no per-frame times to compare with.
+- openSU's window: the driver puts WineMetalGL's layer in a context of its own and sends that to openSU, as it does for DXMT
+  (`embedPlaceMetal`), with no change to Wine. The picture in openSU itself has not been seen.
+- Tests must not make a sound: `tests/embed/client.py` refuses a run whose sound folder is missing (the first runs played aloud).
 - To install it, `opengl32.dll` and `winemetalgl.dll` both go into the prefix's `system32` and `syswow64`, with `opengl32=native`.
+
+Next: a fight in Slay the Spire and a second OpenGL game; then the module in the runner, switched on per game, so that games which work on macOS's
+OpenGL keep it.
