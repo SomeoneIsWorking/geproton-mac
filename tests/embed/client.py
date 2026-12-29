@@ -1,6 +1,6 @@
 """Stand-in for openSU's side of the embedding socket (openSU docs/plans/mac-wine-embed.md).
 
-  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor]
+  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor | --click X,Y]
       [--inputs-at S] -- <command...>
 
 Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set and prints every message
@@ -13,7 +13,8 @@ focus, as openSU does. It hosts nothing and captures nothing; the picture is che
   --cursor  each move as openSU sends it while the game hides its cursor, both "mouse" and
             "relative" (game-window points), with tests/embed_input.c's keys switching the game's
             cursor state between checkpoints. Each checkpoint is a left click; the program prints
-            where it landed, and this prints the expected place ("expect click at X,Y").
+            where it landed, and this prints the expected place ("expect click at X,Y");
+  --click   a move to X,Y and a left click there, such as on a message box's OK.
 The command's own output is printed at the end. Exits 0 when the command ran.
 """
 import argparse, json, os, select, socket, subprocess, sys, tempfile, time
@@ -23,6 +24,7 @@ ap.add_argument("--screen", default="1280x720", help="the screen size sent in an
 ap.add_argument("--seconds", type=float, default=25, help="end the command after this long")
 mode = ap.add_mutually_exclusive_group()
 mode.add_argument("--inputs", action="store_true", help="send focus, keys, clicks, the wheel and a screen change")
+mode.add_argument("--click", metavar="X,Y", help="one left click there in the first window, as openSU sends it")
 mode.add_argument("--cursor", action="store_true", help="check that each move is applied once (see above)")
 ap.add_argument("--inputs-at", type=float, default=3, help="seconds after the first window reports a context")
 ap.add_argument("cmd", nargs=argparse.REMAINDER, help="the command to run, after --")
@@ -145,6 +147,11 @@ try:
                 do_inputs(*target)
             elif a.cursor:
                 do_cursor(*target)
+            elif a.click:
+                x, y = map(float, a.click.split(","))
+                for buttons in (0, 1, 0):
+                    send(target[0], {"mouse": {"window": target[1], "x": x, "y": y, "buttons": buttons}})
+                    time.sleep(0.05)
 finally:
     time.sleep(1)
     if game.poll() is None:
