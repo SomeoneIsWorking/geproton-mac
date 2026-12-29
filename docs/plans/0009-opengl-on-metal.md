@@ -45,5 +45,19 @@ Fork: SomeoneIsWorking/WineMetalGL, its workflows off. Local clone `~/repo/winem
 - A search of the core for calls that start programs or open network connections finds none. The code generators start none either.
 - The Wine module puts a view with its own Metal layer into the Wine window (`src/wine/unix/unix_window.m`), through `macdrv_functions`
   where the driver exports it. openSU's window needs that layer handed over, as `embedPlaceMetal` does for DXMT: to be written.
-- `unix_x87.c` starts a helper program to speed up old maths under Rosetta. It has no use on arm64 and stays out of the runner.
+- `unix_x87.c` starts a helper program to speed up old maths under Rosetta. On arm64 it compiles to an empty function, so it can stay.
 - Its own frame times are for x86-64 under Rosetta and small demos. Its docs disagree on whether arm64 Wine has been run.
+
+## Audit before the first build (2026-12-29, cc5676b, asked for by the user)
+
+Nothing found that speaks against building it. By reading and searching the source, not by running it:
+
+- SPIRV-Cross, glslang, Mesa's tessellator and Khronos' registry match their upstream revisions except for 19 changed files. Their
+  changes are about shaders; `spirv_msl.cpp` (about 1850 lines) and the project's own shader and drawing code were searched for system
+  access, not read line by line.
+- Building runs only its own generators, `git` for the version and glslang's header script. Nothing is downloaded.
+- No network access, and no program started outside the tests (which start themselves again) and the Rosetta helper.
+- It writes logs to `~/Library/Logs/WineMetalGL`, shader and pipeline caches to `~/Library/Caches/WineMetalGL`, and deletes only its own old
+  files there. It reads `~/Library/Application Support/WineMetalGL/settings.conf` and a game's `winemetalgl.conf`, for `WINEMETALGL_*` names only.
+- To know before shipping it: a crash handler that passes every fault on to Wine's, and, in `upscalegl.c`, replaced window and display calls
+  inside the game (its imports are patched), which can upset copy protection.
