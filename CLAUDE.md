@@ -17,3 +17,7 @@ The user cares about geproton-mac, not about playing any one game (the user, 202
 ## Running x86 code on arm64 is "translation" and "dynamic recompilation"
 
 Use those two terms in replies and docs (the user, 2026-12-24 on the Mac): FEX is a dynamic recompiler, and what it does to a program is translation. Not "emulation", and not "in software", which suggests an interpreter.
+
+## A tested build goes to the user at once
+
+As soon as a runner put together on this Mac passes its test, install it in openSU's runners folder (`scripts/install-runner.sh`) and tell the user its name (the user, 2026-12-29 on the Mac, had been told to wait for the hosted build of a runner already tested here). The hosted build is for the public release only, and the user never waits for it. A runner copied from a downloaded one loses its `.opensu-published` file first, since that date belongs to the other release.
