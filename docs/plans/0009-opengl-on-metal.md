@@ -37,3 +37,13 @@ library with its licence. None of its code is copied into this repository. Mesa 
 2. Fork, build for arm64, and run an OpenGL test program and Slay the Spire hidden, against macOS's OpenGL for picture and frame time.
 3. Its Metal pictures must reach openSU's window as DXMT's do (issue 19, `embedPlaceMetal`).
 4. Choose it per game or for all, by what step 2 shows. A game that works on macOS's OpenGL must not get worse.
+
+## Read so far (2026-12-29, upstream cc5676b, nothing built)
+
+Fork: SomeoneIsWorking/WineMetalGL, its workflows off. Local clone `~/repo/winemetalgl` leaves out the per-game binaries.
+
+- A search of the core for calls that start programs or open network connections finds none. The code generators start none either.
+- The Wine module puts a view with its own Metal layer into the Wine window (`src/wine/unix/unix_window.m`), through `macdrv_functions`
+  where the driver exports it. openSU's window needs that layer handed over, as `embedPlaceMetal` does for DXMT: to be written.
+- `unix_x87.c` starts a helper program to speed up old maths under Rosetta. It has no use on arm64 and stays out of the runner.
+- Its own frame times are for x86-64 under Rosetta and small demos. Its docs disagree on whether arm64 Wine has been run.
