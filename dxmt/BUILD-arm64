@@ -1,4 +1,4 @@
 # DXMT build in use (built by .github/workflows/dxmt.yml, recorded by scripts/release-dxmt.sh record)
-source: SomeoneIsWorking/dxmt 69135d623e3b37b31efc8116539291e28e47ccf9
-build: dxmt-69135d6-arm64
-sums: 6751823f5731b4341913906b5d14e2f8d8070db5545aa756efa2d58ba66ade88
+source: SomeoneIsWorking/dxmt 114b699b00268e4b10df3314720a661d0cd15eb3
+build: dxmt-114b699-arm64
+sums: fcce8d2d0915e415724443ae1d88bd355851b28d6fff95f881bae116c55facbb
