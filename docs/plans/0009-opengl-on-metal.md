@@ -18,5 +18,22 @@ What it would bring: macOS's own OpenGL runs on Metal on Apple silicon, but stop
 that ask for more (4.2 to 4.6, or new features on an old context) can't start on it. No MoltenVK for games that don't use Vulkan
 themselves, so Mesa's Zink over MoltenVK is out.
 
-First step: find which games in the library need more than macOS's OpenGL gives, and what exists under a permissive licence. Nothing is
-looked up or built yet.
+## What exists (looked up 2026-12-29)
+
+- **WineMetalGL** (metalsharp/WineMetalGL, LGPL-3.0-or-later, first commit July 2026, version 4.9.1): OpenGL 1.0 to 4.6 on Metal with a
+  Wine module, glslang and SPIRV-Cross for the shaders, neither Apple's OpenGL nor Vulkan underneath. Its readme claims nearly all of
+  Khronos' conformance tests passed (with 22 % of the 4.6 ones reported as unsupported), and arm64 Wine with FEX, 32-bit programs included.
+  None of that has been checked here.
+- **Mesa** (MIT): no OpenGL driver on Metal. Its OpenGL front end and KosmicKrisp's shader compiler (`nir_to_msl`) could be joined by a new
+  Gallium driver, a large piece of work. Zink on KosmicKrisp goes through Vulkan, which is ruled out.
+- **MGL** (Apache-2.0): OpenGL 4.6 on Metal, incomplete by its own readme, last changed January 2026.
+
+Chosen: WineMetalGL, handled as DXMT is: a fork under SomeoneIsWorking pinned by commit, built from source into the runner as a separate
+library with its licence. None of its code is copied into this repository. Mesa is the way back if it falls short.
+
+## Steps
+
+1. Read the core, the Wine module and the build files; leave out the binaries it carries for single games.
+2. Fork, build for arm64, and run an OpenGL test program and Slay the Spire hidden, against macOS's OpenGL for picture and frame time.
+3. Its Metal pictures must reach openSU's window as DXMT's do (issue 19, `embedPlaceMetal`).
+4. Choose it per game or for all, by what step 2 shows. A game that works on macOS's OpenGL must not get worse.
