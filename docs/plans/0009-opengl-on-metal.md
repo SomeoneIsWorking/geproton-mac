@@ -61,3 +61,17 @@ Nothing found that speaks against building it. By reading and searching the sour
   files there. It reads `~/Library/Application Support/WineMetalGL/settings.conf` and a game's `winemetalgl.conf`, for `WINEMETALGL_*` names only.
 - To know before shipping it: a crash handler that passes every fault on to Wine's, and, in `upscalegl.c`, replaced window and display calls
   inside the game (its imports are patched), which can upset copy protection.
+
+## First build and runs (2026-12-29, M2)
+
+Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built for arm64 with no error, core and Wine module.
+
+- Its host tests: 144 of 144 pass. Its GPU tests: 468 pass, 20 fail, 1 hangs in Metal's compiler (`gpu_fragment_shader_barycentric_stages`).
+  The failures are mostly 64-bit atomics, bindless and sparse textures, geometry shaders and many samplers in one shader. Causes not looked into.
+- Slay the Spire, hidden, on runner f8bd443: reaches the main menu, whose picture is right, at about 58 frames a second on the 60 Hz display.
+  The game's OpenGL calls take 1 ms of a frame at the median; the slowest hundredth of frames takes over 39 ms, cause unknown. No fight was played.
+- Not measured: the same on macOS's OpenGL. That run was stopped, because the test was playing sound aloud at night: the folder the sound goes
+  to was missing. `tests/embed/client.py` now refuses such a run.
+- Not settled: whether openSU shows the picture. The driver exports `macdrv_functions`, which WineMetalGL uses, and reported a new layer
+  context once the game drew. To be seen in a hidden openSU.
+- To install it, `opengl32.dll` and `winemetalgl.dll` both go into the prefix's `system32` and `syswow64`, with `opengl32=native`.
