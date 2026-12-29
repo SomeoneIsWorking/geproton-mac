@@ -4,8 +4,8 @@
       [--inputs-at S] -- <command...>
 
 Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set and prints every message
-winemac sends ("<-") and what it sends back ("->"). It answers hello with the screen size. It hosts
-nothing and captures nothing; the picture is checked through the frame probe (tests/desktop_run.py).
+winemac sends ("<-") and what it sends back ("->"). It answers hello with the screen size and the
+focus, as openSU does. It hosts nothing and captures nothing; the picture is checked through the frame probe (tests/desktop_run.py).
 
 --inputs-at S seconds after the first window reports a context, it sends one script to that window:
   --inputs  focus, the keys a and b, a left click at (50,60), a wheel click down, a screen change to
@@ -135,6 +135,7 @@ try:
                 msg = json.loads(line)
                 if "hello" in msg:
                     send(s, {"screen": {"width": sw, "height": sh, "scale": 2}})
+                    send(s, {"focus": True})
                 elif msg.get("context") and target is None:
                     target = (s, msg["window"])
                     inputs_at = time.time() + a.inputs_at
