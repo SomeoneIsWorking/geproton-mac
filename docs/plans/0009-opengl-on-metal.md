@@ -73,10 +73,13 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
 - Against macOS's OpenGL (2026-12-30, the main menu, one silent run each, 20 s): both 60 frames a second and the same picture. The game used
   5.9 s of processor time on WineMetalGL and 6.5 s on macOS's OpenGL, and 0.9 GB of memory against 1.3 GB. The later run on WineMetalGL had
   31 of 2464 frames over 25 ms; macOS's side has no per-frame times to compare with.
+- A fight (2026-12-30, hidden, clicked through live): character choice, the opening, the map and two turns of a fight, all drawn right, and
+  clicks land. 2541 frames, the ones held up by the frame dump left out: median 16.7 ms, 59 over 25 ms, OpenGL calls 1.9 ms at the median.
+  Whether macOS's OpenGL has as many late frames is not known.
 - openSU's window: the driver puts WineMetalGL's layer in a context of its own and sends that to openSU, as it does for DXMT
   (`embedPlaceMetal`), with no change to Wine. The picture in openSU itself has not been seen.
 - Tests must not make a sound: `tests/embed/client.py` refuses a run whose sound folder is missing (the first runs played aloud).
 - To install it, `opengl32.dll` and `winemetalgl.dll` both go into the prefix's `system32` and `syswow64`, with `opengl32=native`.
 
-Next: a fight in Slay the Spire and a second OpenGL game; then the module in the runner, switched on per game, so that games which work on macOS's
+Next: a second OpenGL game, one that needs more than OpenGL 4.1 if there is one; then the module in the runner, switched on per game, so that games which work on macOS's
 OpenGL keep it.
