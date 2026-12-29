@@ -18,5 +18,5 @@ below and the Metal one over it. `onlyMetalView` in the Wine fork's `cocoa_windo
 the window fell back to its hidden window's layer context, the one that already lost frames in issue 19. The frontmost visible view is
 now taken when it covers the rest.
 
-Asked for on 2026-12-29 on the Mac, during this work: no MoltenVK. The driver is built with no Vulkan. The runner still carries
-`libMoltenVK.dylib`, and Resident Evil 5's log shows it being loaded although the game draws through Metal.
+Asked for on 2026-12-29 on the Mac, during this work: MoltenVK only for games that use Vulkan themselves. The runner keeps
+`libMoltenVK.dylib` for those. Resident Evil 5 draws through Metal, yet its log shows MoltenVK being loaded; what loads it isn't traced.
