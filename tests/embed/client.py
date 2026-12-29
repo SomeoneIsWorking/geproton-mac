@@ -17,6 +17,7 @@ focus, as openSU does. It hosts nothing and captures nothing; the picture is che
   --click   a move to X,Y and a left click there, such as on a message box's OK;
   --live    lines on standard input as they come: "key CODE [SECONDS]" (a macOS key code, 36 is Return)
             holds that key, "click X,Y" clicks there, "end" ends the command.
+WINECOREAUDIO_DUMP must name an existing folder, since without one the sound plays aloud.
 The command's own output is printed at the end. Exits 0 when the command ran.
 """
 import argparse, json, os, select, socket, subprocess, sys, tempfile, time
@@ -35,6 +36,9 @@ a = ap.parse_args()
 cmd = a.cmd[1:] if a.cmd and a.cmd[0] == "--" else a.cmd
 if not cmd:
     ap.error("no command")
+sound = os.environ.get("WINECOREAUDIO_DUMP", "")
+if not (os.path.isdir(sound) and os.access(sound, os.W_OK)):
+    ap.error("WINECOREAUDIO_DUMP must be an existing, writable folder, or the sound plays aloud")
 sw, sh = (int(v) for v in a.screen.split("x"))
 
 work = tempfile.mkdtemp(prefix="emb", dir=os.environ.get("EMBED_WORK"))
