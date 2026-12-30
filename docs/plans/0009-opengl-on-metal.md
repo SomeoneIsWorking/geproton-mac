@@ -79,7 +79,16 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
 - openSU's window: the driver puts WineMetalGL's layer in a context of its own and sends that to openSU, as it does for DXMT
   (`embedPlaceMetal`), with no change to Wine. The picture in openSU itself has not been seen.
 - Tests must not make a sound: `tests/embed/client.py` refuses a run whose sound folder is missing (the first runs played aloud).
-- To install it, `opengl32.dll` and `winemetalgl.dll` both go into the prefix's `system32` and `syswow64`, with `opengl32=native`.
 
-Next: a second OpenGL game, one that needs more than OpenGL 4.1 if there is one; then the module in the runner, switched on per game, so that games which work on macOS's
-OpenGL keep it.
+## In the runner (2026-12-30)
+
+- `scripts/add-opengl.sh` builds the pinned fork (`opengl` in `arm64.pin`) into `lib/winemetalgl`, as one `opengl32.dll` and its `opengl32.so`. A
+  64-bit game gets it when `WINEDLLPATH_PREPEND` names that folder: Wine commit `dfd28798` searches those folders before its own. Nothing is
+  copied into the prefix. Slay the Spire, hidden, runs on it with the variable and on macOS's OpenGL without.
+- 32-bit programs get it always, as Wine's own libraries (`lib/wine`): Wine's OpenGL gives them no context on arm64 macOS, where the 32-bit
+  address space starts at `0x7000000000`, so nothing working is replaced. The module needed the same base added to every pointer a 32-bit program
+  passes, but not to the offsets OpenGL takes in the same arguments while a buffer is bound (fork commit `ddee1b67`).
+- `tests/opengl_compute.c` (a 4.6 context and a compute shader) passes in 32 and 64 bits; macOS's OpenGL refuses the context.
+  `tests/opengl_pointers.c` (pointers and offsets of arrays, indices and pixels) passes in both on WineMetalGL, and in 64 bits on macOS's OpenGL.
+
+Next: openSU's per-game choice, the picture seen in openSU itself, and a second OpenGL game.

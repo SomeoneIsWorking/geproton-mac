@@ -2,7 +2,7 @@
 # Build a native arm64 Wine for macOS with FEX as its x86-64 dynamic recompiler, for 64-bit Windows programs
 # without Apple's restricted entitlement (docs/plans/0007-arm64-fex.md): the pins in arm64.pin. Wine's build signs
 # its loader ad hoc, with only the x18 entitlement. Normally run on a hosted Mac by .github/workflows/wine-arm64.yml.
-# DXMT (dxmt/BUILD-arm64), FNA (fna.pin), the host libraries of build-deps.sh and the licences are put in too.
+# DXMT (dxmt/BUILD-arm64), OpenGL on Metal (add-opengl.sh), FNA (fna.pin), the host libraries of build-deps.sh and the licences are put in too.
 # Needs Homebrew's llvm, lld, bison, flex and autoconf, cmake and ninja, what build-fna.sh needs, and macOS 26.4 or later.
 # Result: $BUILD_ROOT/dist/wine-arm64/ (bin/wine runs from wherever the folder is put), and
 # $BUILD_ROOT/dist/wine-arm64-sdk/, the few files DXMT links against.
@@ -90,6 +90,7 @@ find "$D" -name '*.a' -delete
 cp -a "$DEPS"/lib/*.dylib "$D/lib/"
 "$ROOT/scripts/make-relocatable.sh" "$D"
 "$ROOT/scripts/add-dxmt.sh" "$D"
+"$ROOT/scripts/add-opengl.sh" "$D"
 "$ROOT/scripts/add-licenses.sh" "$D"
 "$ROOT/scripts/add-fna.sh" "$D"
 cp "$ROOT/arm64.pin" "$D/SOURCE"

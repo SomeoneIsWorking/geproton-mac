@@ -10,9 +10,11 @@ if [ -d "$1/lib/wine/aarch64-windows" ]; then
   wine_sha=$(sed -n 's/^wine: //p' "$ROOT/arm64.pin"); wine_is="WineHQ's 12.0-rc3, plus the macOS layer"
   fex_sha=$(sed -n 's/^fex: //p' "$ROOT/arm64.pin"); cp "$BUILD_ROOT/src/fex/LICENSE" "$L/FEX-LICENSE.txt"
   gh api "repos/llvm/llvm-project/contents/libcxx/LICENSE.TXT" -H 'Accept: application/vnd.github.raw' > "$L/libcxx-LICENSE.txt"
+  gl_repo=$(sed -n 's/^opengl-repo: //p' "$ROOT/arm64.pin"); gl_sha=$(sed -n 's/^opengl: //p' "$ROOT/arm64.pin")
   EXTRA="
 | FEX (xtajit64.dll and its parts) | MIT | https://github.com/SomeoneIsWorking/FEX/tree/$fex_sha |
-| LLVM's C++ runtime (linked into FEX and DXMT) | Apache-2.0 with LLVM exception | https://github.com/mstorsjo/llvm-mingw |"
+| LLVM's C++ runtime (linked into FEX and DXMT) | Apache-2.0 with LLVM exception | https://github.com/mstorsjo/llvm-mingw |
+| WineMetalGL (lib/winemetalgl), with parts of Wine (LGPL-2.1-or-later), SPIRV-Cross (Apache-2.0), glslang (BSD-3-Clause and others) and Microsoft's reference tessellator (MIT) | LGPL-3.0-or-later | https://github.com/$gl_repo/tree/$gl_sha |"
 else
   W=$BUILD_ROOT/src/wine; P=$BUILD_ROOT/build/deps; DXMT=$ROOT/dxmt/BUILD EXTRA=
   wine_sha=$(sed -n 's/^sha: //p' "$ROOT/wine.pin"); wine_is="GE-Proton11-12's, plus the macOS layer"
