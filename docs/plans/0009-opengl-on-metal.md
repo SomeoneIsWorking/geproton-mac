@@ -91,9 +91,7 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
 - `tests/opengl_compute.c` (a 4.6 context and a compute shader) passes in 32 and 64 bits; macOS's OpenGL refuses the context.
   `tests/opengl_pointers.c` (pointers and offsets of arrays, indices and pixels) passes in both on WineMetalGL, and in 64 bits on macOS's OpenGL.
 
-- openSU turns it on for the games its `assets/compatibility.json` lists with `"opengl": "metal"`, Slay the Spire first (openSU issue 656,
-  commit 083128e76).
-
+- openSU gives it to every game it starts with Wine, with no list of games (openSU issue 656, commit e1c95e629).
 - Started by a hidden openSU, Slay the Spire's main menu is right (frame dump) at about 60 frames a second. Put into the Mac's installed
   runner f8bd443 the same day, ahead of the release. The user has not looked yet.
 
@@ -102,7 +100,6 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
 
 - A second game, Tiny and Big: Grandpa's Leftovers (Steam 205910), a 3D game with a 32-bit and a 64-bit program, started by a hidden openSU
   on the release: the title and the opening drive are drawn right in both, about 60 seconds each, no level played. The 64-bit one also starts on
-  macOS's OpenGL, so it is not listed; its picture there was not looked at.
+  macOS's OpenGL; its picture there was not looked at.
 
-Next: the user's look at the picture in openSU, a choice for the player on a game's page (openSU issue 656), and a game that needs more than
-OpenGL 4.1.
+Next: the user's look at the picture in openSU, and a game that needs more than OpenGL 4.1.
