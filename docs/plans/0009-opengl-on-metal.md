@@ -100,4 +100,9 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
 - Released as `wine-arm64-dfd2879-fex-829c048-dxmt-114b699` and installed on the Mac. On the release build both OpenGL tests pass in 32 and
   64 bits, and Slay the Spire and Zuma's Revenge (Direct3D 9) each hand over about 60 frames a second.
 
-Next: the user's look at the picture in openSU, and a second OpenGL game.
+- A second game, Tiny and Big: Grandpa's Leftovers (Steam 205910), a 3D game with a 32-bit and a 64-bit program, started by a hidden openSU
+  on the release: the title and the opening drive are drawn right in both, about 60 seconds each, no level played. The 64-bit one also starts on
+  macOS's OpenGL, so it is not listed; its picture there was not looked at.
+
+Next: the user's look at the picture in openSU, a choice for the player on a game's page (openSU issue 656), and a game that needs more than
+OpenGL 4.1.
