@@ -91,4 +91,7 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
 - `tests/opengl_compute.c` (a 4.6 context and a compute shader) passes in 32 and 64 bits; macOS's OpenGL refuses the context.
   `tests/opengl_pointers.c` (pointers and offsets of arrays, indices and pixels) passes in both on WineMetalGL, and in 64 bits on macOS's OpenGL.
 
-Next: openSU's per-game choice, the picture seen in openSU itself, and a second OpenGL game.
+- openSU turns it on for the games its `assets/compatibility.json` lists with `"opengl": "metal"`, Slay the Spire first (openSU issue 656,
+  commit 083128e76).
+
+Next: the picture seen in openSU itself, and a second OpenGL game.
