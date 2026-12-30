@@ -1,7 +1,7 @@
 # What scripts/build-wine-arm64.sh builds: WineHQ's 12.0-rc3 and FEX, each plus Hadron's patches for
 # macOS (LGPL and MIT, https://github.com/Broyojo/hadron, their authors kept), and the PE toolchain.
 wine-repo: SomeoneIsWorking/wine
-wine: dfd2879878477cea43e3e9936ecb6586f68cb829
+wine: f27551921cc50d2852c0e8474c1f88186bea4a39
 fex-repo: SomeoneIsWorking/FEX
 fex: 829c0485e71c4f16f2b557e28d947b9d99b9f834
 # OpenGL on Metal (WineMetalGL, LGPL-3.0-or-later), a module of its own in lib/winemetalgl.

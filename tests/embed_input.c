@@ -2,11 +2,18 @@
    sees (at start and on WM_DISPLAYCHANGE), focus, keys, characters, clicks, the wheel, and
    GetCursorPos at each click. Draws a colour that cycles, so a hosted picture can be checked.
    The keys H, C, U, W and S hide the cursor, clip it to the client area, release the clip, warp it
-   to client (100,100) and show it again, and M prints the last move received, for client.py --cursor.
+   to client (100,100) and show it again, B gives it a cursor with nothing in it, and M prints the last move received, for client.py --cursor.
+   With "capture" after the seconds it takes the mouse alone (DirectInput, exclusive, no cursor from the
+   start), with "share" as Resident Evil 5 does (not exclusive, its cursor shown), and M prints the motion DirectInput gave; for client.py --capture. It also
+   prints the largest display mode.
    Run: uv run --frozen python tests/embed/client.py --cursor -- <runner>/bin/wine embed_input64.exe [seconds] */
+#define DIRECTINPUT_VERSION 0x0800
+#define COBJMACROS
 #include <windows.h>
+#include <dinput.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void say(const char *fmt, ...)
 {
@@ -18,6 +25,49 @@ static void say(const char *fmt, ...)
 }
 
 static LPARAM last_move;
+static IDirectInputDevice8A *mouse;
+static LONG moved_x, moved_y;
+static int buttons_seen;
+
+static void capture_mouse(HWND hwnd, DWORD level)
+{
+    IDirectInput8A *dinput;
+
+    if (FAILED(DirectInput8Create(GetModuleHandleA(NULL), DIRECTINPUT_VERSION, &IID_IDirectInput8A, (void **)&dinput, NULL)) ||
+        FAILED(IDirectInput8_CreateDevice(dinput, &GUID_SysMouse, &mouse, NULL)) ||
+        FAILED(IDirectInputDevice8_SetDataFormat(mouse, &c_dfDIMouse)) ||
+        FAILED(IDirectInputDevice8_SetCooperativeLevel(mouse, hwnd, level)))
+    {
+        say("no DirectInput mouse\n");
+        mouse = NULL;
+    }
+}
+
+static void read_mouse(void)
+{
+    DIMOUSESTATE state;
+    int i;
+
+    if (!mouse) return;
+    if (FAILED(IDirectInputDevice8_Poll(mouse)) || FAILED(IDirectInputDevice8_GetDeviceState(mouse, sizeof(state), &state)))
+    {
+        IDirectInputDevice8_Acquire(mouse);
+        return;
+    }
+    moved_x += state.lX;
+    moved_y += state.lY;
+    for (i = 0; i < 3; i++) if (state.rgbButtons[i]) buttons_seen |= 1 << i;
+}
+
+static void say_largest_mode(void)
+{
+    DEVMODEA mode = {.dmSize = sizeof(mode)};
+    DWORD i, w = 0, h = 0;
+
+    for (i = 0; EnumDisplaySettingsA(NULL, i, &mode); i++)
+        if (mode.dmPelsWidth * mode.dmPelsHeight > w * h) { w = mode.dmPelsWidth; h = mode.dmPelsHeight; }
+    say("largest mode %lux%lu\n", w, h);
+}
 
 static void cursor_key(HWND hwnd, int vk)
 {
@@ -34,7 +84,22 @@ static void cursor_key(HWND hwnd, int vk)
         ClipCursor(&rc);
         say("cursor clipped to %ld,%ld-%ld,%ld\n", rc.left, rc.top, rc.right, rc.bottom);
         break;
-    case 'M': say("last move at %d,%d\n", (short)LOWORD(last_move), (short)HIWORD(last_move)); break;
+    case 'M':
+        if (mouse) say("directinput moved %ld,%ld buttons %d\n", moved_x, moved_y, buttons_seen);
+        else say("last move at %d,%d\n", (short)LOWORD(last_move), (short)HIWORD(last_move));
+        break;
+    case 'B':
+    {
+        BYTE and_bits[128], xor_bits[128] = {0};
+        HCURSOR blank;
+
+        memset(and_bits, 0xff, sizeof(and_bits));
+        blank = CreateCursor(GetModuleHandleA(NULL), 0, 0, 32, 32, and_bits, xor_bits);
+        SetClassLongPtrA(hwnd, GCLP_HCURSOR, (LONG_PTR)blank);
+        SetCursor(blank);
+        say("cursor blank\n");
+        break;
+    }
     case 'U': ClipCursor(NULL); say("cursor released\n"); break;
     case 'W':
         ClientToScreen(hwnd, &pt);
@@ -77,10 +142,13 @@ int main(int argc, char **argv)
     DWORD end = GetTickCount() + (argc > 1 ? atoi(argv[1]) : 20) * 1000, frame = 0;
 
     wc.lpfnWndProc = proc; wc.lpszClassName = "embedinput"; wc.hInstance = GetModuleHandleA(NULL);
-    wc.hCursor = LoadCursorA(NULL, (LPCSTR)IDC_ARROW);
+    if (argc <= 2 || strcmp(argv[2], "capture")) wc.hCursor = LoadCursorA(NULL, (LPCSTR)IDC_ARROW);
     RegisterClassA(&wc);
     say("start screen %dx%d\n", GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
     hwnd = CreateWindowA("embedinput", "embed input", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 640, 400, NULL, NULL, wc.hInstance, NULL);
+    say_largest_mode();
+    if (argc > 2 && !strcmp(argv[2], "capture")) capture_mouse(hwnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
+    if (argc > 2 && !strcmp(argv[2], "share")) capture_mouse(hwnd, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND);
     while (GetTickCount() < end)
     {
         while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE))
@@ -98,6 +166,7 @@ int main(int argc, char **argv)
             DeleteObject(br);
             ReleaseDC(hwnd, dc);
         }
+        read_mouse();
         Sleep(16);
     }
     say("done\n");

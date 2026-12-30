@@ -1,6 +1,6 @@
 """Stand-in for openSU's side of the embedding socket (openSU docs/plans/mac-wine-embed.md).
 
-  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor | --click X,Y | --live]
+  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor | --capture | --click X,Y | --live]
       [--inputs-at S] -- <command...>
 
 Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set and prints every message
@@ -14,9 +14,10 @@ focus, as openSU does. It hosts nothing and captures nothing; the picture is che
             "relative" (game-window points), with tests/embed_input.c's keys switching the game's
             cursor state between checkpoints. Each checkpoint is a left click; the program prints
             where it landed, and this prints the expected place ("expect click at X,Y");
+  --capture moves for "embed_input.exe SECONDS capture" or "share": the motion DirectInput got must be the motion sent;
   --click   a move to X,Y and a left click there, such as on a message box's OK;
   --live    lines on standard input as they come: "key CODE [SECONDS]" (a macOS key code, 36 is Return)
-            holds that key, "click X,Y" clicks there, "end" ends the command.
+            holds that key, "click X,Y" clicks there, "focus on|off" is the player switching app, "end" ends the command.
 WINECOREAUDIO_DUMP must name an existing folder, since without one the sound plays aloud.
 The command's own output is printed at the end. Exits 0 when the command ran.
 """
@@ -29,6 +30,7 @@ mode = ap.add_mutually_exclusive_group()
 mode.add_argument("--inputs", action="store_true", help="send focus, keys, clicks, the wheel and a screen change")
 mode.add_argument("--click", metavar="X,Y", help="one left click there in the first window, as openSU sends it")
 mode.add_argument("--cursor", action="store_true", help="check that each move is applied once (see above)")
+mode.add_argument("--capture", action="store_true", help="check that a game holding the mouse gets its motion (see above)")
 mode.add_argument("--live", action="store_true", help="send the keys and clicks read from standard input (see above)")
 ap.add_argument("--inputs-at", type=float, default=3, help="seconds after the first window reports a context")
 ap.add_argument("cmd", nargs=argparse.REMAINDER, help="the command to run, after --")
@@ -53,6 +55,7 @@ print(f"socket {path}, game pid {game.pid}", flush=True)
 
 conns, bufs = [], {}
 target = inputs_at = None
+area = 0
 start = time.time()
 
 
@@ -83,6 +86,8 @@ def do_live(c, window, line):
             time.sleep(float(rest[1]) if down and len(rest) > 1 else 0.15)
     elif what == "click":
         click(c, window, rest[0])
+    elif what == "focus":
+        send(c, {"focus": rest[0] == "on"})
     return what != "end"
 
 
@@ -141,6 +146,29 @@ def do_cursor(c, window):
     time.sleep(0.5)
     print("expect last move at 220,110", flush=True)
     key(c, 46, "m")                       # the game prints the last move it was sent
+    print("expect the cursor hidden", flush=True)
+    key(c, 11, "b")                       # a blank cursor counts as hidden
+
+
+def do_capture(c, window):
+    """The pointer stays where it is, as when it is held or at the screen's edge; only the motion goes on."""
+    def move(dx, dy, buttons=0):
+        send(c, {"mouse": {"window": window, "x": 200, "y": 150, "buttons": buttons}})
+        send(c, {"relative": {"dx": dx, "dy": dy}})
+        time.sleep(0.05)
+
+    send(c, {"focus": True})
+    time.sleep(0.5)
+    move(0, 0)
+    time.sleep(0.5)
+    key(c, 46, "m")
+    for _ in range(10):
+        move(10, -4)
+    move(5, 5, buttons=3)
+    move(0, 0)
+    time.sleep(0.3)
+    print("expect directinput to have moved by 105,-35 more, with buttons 3", flush=True)
+    key(c, 46, "m")
 
 
 try:
@@ -171,9 +199,11 @@ try:
                 if "hello" in msg:
                     send(s, {"screen": {"width": sw, "height": sh, "scale": 2}})
                     send(s, {"focus": True})
-                elif msg.get("context") and target is None:
+                elif msg.get("context") and (target is None or msg["width"] * msg["height"] > area):
+                    # the largest one, not the launcher's
+                    area = msg["width"] * msg["height"]
+                    inputs_at = inputs_at or (time.time() + a.inputs_at if target is None else None)
                     target = (s, msg["window"])
-                    inputs_at = time.time() + a.inputs_at
                 elif msg.get("gone") and target == (s, msg["window"]):
                     target = inputs_at = None  # such as Wine's box while it updates a prefix
         if inputs_at and time.time() >= inputs_at:
@@ -182,6 +212,8 @@ try:
                 do_inputs(*target)
             elif a.cursor:
                 do_cursor(*target)
+            elif a.capture:
+                do_capture(*target)
             elif a.click:
                 click(*target, a.click)
 finally:
