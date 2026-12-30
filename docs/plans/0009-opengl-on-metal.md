@@ -97,4 +97,7 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
 - Started by a hidden openSU, Slay the Spire's main menu is right (frame dump) at about 60 frames a second. Put into the Mac's installed
   runner f8bd443 the same day, ahead of the release. The user has not looked yet.
 
-Next: the release, the user's look at the picture in openSU, and a second OpenGL game.
+- Released as `wine-arm64-dfd2879-fex-829c048-dxmt-114b699` and installed on the Mac. On the release build both OpenGL tests pass in 32 and
+  64 bits, and Slay the Spire and Zuma's Revenge (Direct3D 9) each hand over about 60 frames a second.
+
+Next: the user's look at the picture in openSU, and a second OpenGL game.
