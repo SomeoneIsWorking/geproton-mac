@@ -94,4 +94,7 @@ Fork branch `geproton-mac`: cc5676b plus `WINEMETALGL_DUMP_FRAMES_EVERY`. Built 
 - openSU turns it on for the games its `assets/compatibility.json` lists with `"opengl": "metal"`, Slay the Spire first (openSU issue 656,
   commit 083128e76).
 
-Next: the picture seen in openSU itself, and a second OpenGL game.
+- Started by a hidden openSU, Slay the Spire's main menu is right (frame dump) at about 60 frames a second. Put into the Mac's installed
+  runner f8bd443 the same day, ahead of the release. The user has not looked yet.
+
+Next: the release, the user's look at the picture in openSU, and a second OpenGL game.
