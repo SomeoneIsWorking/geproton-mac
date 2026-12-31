@@ -1,6 +1,6 @@
 """Stand-in for openSU's side of the embedding socket (openSU docs/plans/mac-wine-embed.md).
 
-  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor | --capture | --click X,Y | --live]
+  uv run --frozen python tests/embed/client.py [--screen WxH] [--seconds N] [--inputs | --cursor | --capture | --menu | --click X,Y | --live]
       [--inputs-at S] -- <command...>
 
 Listens on a Unix socket, starts the command with OPENSU_EMBED_SOCKET set and prints every message
@@ -15,11 +15,13 @@ focus, as openSU does. It hosts nothing and captures nothing; the picture is che
             cursor state between checkpoints. Each checkpoint is a left click; the program prints
             where it landed, and this prints the expected place ("expect click at X,Y");
   --capture moves for "embed_input.exe SECONDS capture" or "share": the motion DirectInput got must be the motion sent;
+  --menu    for "embed_input.exe SECONDS full": a full-screen game keeps the pointer in only when it clips it itself, and
+            holds it when it hides its cursor. The exit code is 1 when the reported states are others;
   --click   a move to X,Y and a left click there, such as on a message box's OK;
   --live    lines on standard input as they come: "key CODE [SECONDS]" (a macOS key code, 36 is Return)
             holds that key, "click X,Y" clicks there, "focus on|off" is the player switching app, "end" ends the command.
 WINECOREAUDIO_DUMP must name an existing folder, since without one the sound plays aloud.
-The command's own output is printed at the end. Exits 0 when the command ran.
+The command's own output is printed at the end. Exits 0 when the command ran (--menu: and passed).
 """
 import argparse, json, os, select, socket, subprocess, sys, tempfile, time
 
@@ -31,6 +33,7 @@ mode.add_argument("--inputs", action="store_true", help="send focus, keys, click
 mode.add_argument("--click", metavar="X,Y", help="one left click there in the first window, as openSU sends it")
 mode.add_argument("--cursor", action="store_true", help="check that each move is applied once (see above)")
 mode.add_argument("--capture", action="store_true", help="check that a game holding the mouse gets its motion (see above)")
+mode.add_argument("--menu", action="store_true", help="check that a full-screen window alone does not confine the pointer (see above)")
 mode.add_argument("--live", action="store_true", help="send the keys and clicks read from standard input (see above)")
 ap.add_argument("--inputs-at", type=float, default=3, help="seconds after the first window reports a context")
 ap.add_argument("cmd", nargs=argparse.REMAINDER, help="the command to run, after --")
@@ -54,6 +57,7 @@ game = subprocess.Popen(cmd, env=dict(os.environ, OPENSU_EMBED_SOCKET=path), std
 print(f"socket {path}, game pid {game.pid}", flush=True)
 
 conns, bufs = [], {}
+pointers = []
 target = inputs_at = None
 area = 0
 start = time.time()
@@ -150,6 +154,19 @@ def do_cursor(c, window):
     key(c, 11, "b")                       # a blank cursor counts as hidden
 
 
+def do_menu(c, window):
+    # A new window's cursor counts as hidden until the first move.
+    send(c, {"mouse": {"window": window, "x": 90, "y": 100, "buttons": 0}})
+    time.sleep(0.5)
+    for step, (code, ch) in enumerate(((37, "l"), (32, "u"), (4, "h"), (1, "s"))):
+        key(c, code, ch)
+        time.sleep(2)                     # Wine clips a full-screen window again a second after a release
+        for x in (100, 110):              # the game sets its cursor as the mouse moves
+            send(c, {"mouse": {"window": window, "x": x + step, "y": 100, "buttons": 0}})
+            send(c, {"relative": {"dx": 10, "dy": 0}})
+            time.sleep(0.3)
+
+
 def do_capture(c, window):
     """The pointer stays where it is, as when it is held or at the screen's edge; only the motion goes on."""
     def move(dx, dy, buttons=0):
@@ -196,6 +213,8 @@ try:
                 line, bufs[s] = bufs[s].split(b"\n", 1)
                 print("<-", line.decode(), flush=True)
                 msg = json.loads(line)
+                if "pointer" in msg:
+                    pointers.append(msg["pointer"])
                 if "hello" in msg:
                     send(s, {"screen": {"width": sw, "height": sh, "scale": 2}})
                     send(s, {"focus": True})
@@ -214,6 +233,8 @@ try:
                 do_cursor(*target)
             elif a.capture:
                 do_capture(*target)
+            elif a.menu:
+                do_menu(*target)
             elif a.click:
                 click(*target, a.click)
 finally:
@@ -224,3 +245,7 @@ finally:
     out.close()
     print("game output:", flush=True)
     sys.stdout.write(open(path + ".out").read())
+if a.menu:
+    expected = ["confined", "free", "held", "free"]
+    print(f"pointer states {pointers}, expected at the end {expected}: {'ok' if pointers[-4:] == expected else 'WRONG'}")
+    sys.exit(pointers[-4:] != expected)

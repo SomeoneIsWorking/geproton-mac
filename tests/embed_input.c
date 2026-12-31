@@ -6,6 +6,7 @@
    With "capture" after the seconds it takes the mouse alone (DirectInput, exclusive, no cursor from the
    start), with "share" as Resident Evil 5 does (not exclusive, its cursor shown), and M prints the motion DirectInput gave; for client.py --capture. It also
    prints the largest display mode.
+   With "full" its window covers the screen, as a game's menu does, and L clips the cursor to the left half; for client.py --menu.
    Run: uv run --frozen python tests/embed/client.py --cursor -- <runner>/bin/wine embed_input64.exe [seconds] */
 #define DIRECTINPUT_VERSION 0x0800
 #define COBJMACROS
@@ -84,6 +85,11 @@ static void cursor_key(HWND hwnd, int vk)
         ClipCursor(&rc);
         say("cursor clipped to %ld,%ld-%ld,%ld\n", rc.left, rc.top, rc.right, rc.bottom);
         break;
+    case 'L':
+        SetRect(&rc, 0, 0, GetSystemMetrics(SM_CXSCREEN) / 2, GetSystemMetrics(SM_CYSCREEN));
+        ClipCursor(&rc);
+        say("cursor clipped to the left half\n");
+        break;
     case 'M':
         if (mouse) say("directinput moved %ld,%ld buttons %d\n", moved_x, moved_y, buttons_seen);
         else say("last move at %d,%d\n", (short)LOWORD(last_move), (short)HIWORD(last_move));
@@ -145,7 +151,11 @@ int main(int argc, char **argv)
     if (argc <= 2 || strcmp(argv[2], "capture")) wc.hCursor = LoadCursorA(NULL, (LPCSTR)IDC_ARROW);
     RegisterClassA(&wc);
     say("start screen %dx%d\n", GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
-    hwnd = CreateWindowA("embedinput", "embed input", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 640, 400, NULL, NULL, wc.hInstance, NULL);
+    if (argc > 2 && !strcmp(argv[2], "full"))
+        hwnd = CreateWindowA("embedinput", "embed input", WS_POPUP | WS_VISIBLE, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN),
+                             NULL, NULL, wc.hInstance, NULL);
+    else
+        hwnd = CreateWindowA("embedinput", "embed input", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 640, 400, NULL, NULL, wc.hInstance, NULL);
     say_largest_mode();
     if (argc > 2 && !strcmp(argv[2], "capture")) capture_mouse(hwnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
     if (argc > 2 && !strcmp(argv[2], "share")) capture_mouse(hwnd, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND);
